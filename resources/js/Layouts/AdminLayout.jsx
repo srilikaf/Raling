@@ -11,6 +11,12 @@ const Icon = ({ name, size = 20 }) => {
                 <rect x="3" y="14" width="7" height="7" rx="1" />
             </>
         ),
+        transaction: (
+            <>
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+                <path d="M9 8h6M9 12h6" />
+            </>
+        ),
         category: (
             <>
                 <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -21,11 +27,6 @@ const Icon = ({ name, size = 20 }) => {
             <>
                 <path d="m12 3 9 5-9 5-9-5 9-5Z" />
                 <path d="m3 8 9 5 9-5M3 13l9 5 9-5M3 8v8l9 5 9-5V8" />
-            </>
-        ),
-        plus: (
-            <>
-                <path d="M12 5v14M5 12h14" />
             </>
         ),
         menu: (
@@ -68,17 +69,42 @@ const Icon = ({ name, size = 20 }) => {
     );
 };
 
+/*
+ * DAFTAR MENU SIDEBAR
+ * Untuk menambah menu baru, cukup tambahkan satu baris di grup yang sesuai
+ * (atau buat grup baru).
+ */
+const menuGroups = [
+    {
+        label: "Menu Utama",
+        items: [{ label: "Dashboard", href: "/dashboard", icon: "dashboard" }],
+    },
+    {
+        label: "Penjualan",
+        items: [
+            { label: "Transaksi", href: "/transactions", icon: "transaction" },
+        ],
+    },
+    {
+        label: "Master Data",
+        items: [
+            { label: "Kategori", href: "/categories", icon: "category" },
+            { label: "Produk", href: "/products", icon: "product" },
+        ],
+    },
+];
+
 const NavItem = ({ href, icon, children, active, onClick }) => (
     <Link
         href={href}
         onClick={onClick}
-        className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
+        className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
             active
                 ? "bg-[#842630] text-white shadow-lg shadow-black/10"
                 : "text-gray-400 hover:bg-white/10 hover:text-white"
         }`}
     >
-        <Icon name={icon} size={19} />
+        <Icon name={icon} size={18} />
         {children}
     </Link>
 );
@@ -99,9 +125,12 @@ export default function AdminLayout({ title, subtitle, children }) {
     }).format(new Date());
 
     const isActive = (href) => {
-        if (href === "/dashboard") return url === href;
+        // buang query string (?page=2, ?search=...) sebelum membandingkan
+        const path = url.split("?")[0];
 
-        return url === href || url.startsWith(href + "/");
+        if (href === "/dashboard") return path === href;
+
+        return path === href || path.startsWith(href + "/");
     };
 
     const closeMobileMenu = () => setMobileMenu(false);
@@ -109,7 +138,7 @@ export default function AdminLayout({ title, subtitle, children }) {
     const sidebar = (
         <div className="flex h-full flex-col bg-[#19191C] text-white">
             {/* LOGO */}
-            <div className="border-b border-white/10 px-6 py-7">
+            <div className="shrink-0 border-b border-white/10 px-6 py-6">
                 <div className="flex items-center gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#842630] text-white">
                         <Icon name="utensils" size={23} />
@@ -126,72 +155,43 @@ export default function AdminLayout({ title, subtitle, children }) {
                 </div>
             </div>
 
-            {/* WORKSPACE */}
-            <div className="px-4 pt-8">
-                <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">
-                    Workspace
-                </p>
+            {/* MENU PER GRUP
+                Jika layar sangat pendek, area ini bisa di-scroll dengan
+                scrollbar tipis berwarna gelap (bukan scrollbar putih bawaan). */}
+            <div
+                className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5
+                    [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]
+                    [&::-webkit-scrollbar]:w-1.5
+                    [&::-webkit-scrollbar-track]:bg-transparent
+                    [&::-webkit-scrollbar-thumb]:rounded-full
+                    [&::-webkit-scrollbar-thumb]:bg-white/15"
+            >
+                {menuGroups.map((group) => (
+                    <div key={group.label}>
+                        <p className="mb-2 px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">
+                            {group.label}
+                        </p>
 
-                <nav className="space-y-2">
-                    <NavItem
-                        href="/dashboard"
-                        icon="dashboard"
-                        active={isActive("/dashboard")}
-                        onClick={closeMobileMenu}
-                    >
-                        Dashboard
-                    </NavItem>
-
-                    <NavItem
-                        href="/categories"
-                        icon="category"
-                        active={isActive("/categories")}
-                        onClick={closeMobileMenu}
-                    >
-                        Kategori
-                    </NavItem>
-
-                    <NavItem
-                        href="/products"
-                        icon="product"
-                        active={isActive("/products")}
-                        onClick={closeMobileMenu}
-                    >
-                        Produk
-                    </NavItem>
-                </nav>
-            </div>
-
-            {/* QUICK ACCESS */}
-            <div className="mt-9 px-4">
-                <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">
-                    Quick Access
-                </p>
-
-                <nav className="space-y-2">
-                    <NavItem
-                        href="/categories/create"
-                        icon="plus"
-                        active={false}
-                        onClick={closeMobileMenu}
-                    >
-                        Tambah Kategori
-                    </NavItem>
-
-                    <NavItem
-                        href="/products/create"
-                        icon="plus"
-                        active={false}
-                        onClick={closeMobileMenu}
-                    >
-                        Tambah Produk
-                    </NavItem>
-                </nav>
+                        <nav className="space-y-1">
+                            {group.items.map((item) => (
+                                <NavItem
+                                    key={item.href}
+                                    href={item.href}
+                                    icon={item.icon}
+                                    active={isActive(item.href)}
+                                    onClick={closeMobileMenu}
+                                >
+                                    {item.label}
+                                </NavItem>
+                            ))}
+                        </nav>
+                    </div>
+                ))}
             </div>
 
             {/* SYSTEM STATUS */}
-            <div className="mt-auto p-4">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+            <div className="shrink-0 p-3">
+                <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
                     <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-green-400" />
                         <span className="text-xs font-semibold text-gray-200">
@@ -199,12 +199,8 @@ export default function AdminLayout({ title, subtitle, children }) {
                         </span>
                     </div>
 
-                    <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-                        RALING Management System
-                    </p>
-
-                    <p className="mt-3 text-[10px] text-gray-600">
-                        Version 1.0.0
+                    <p className="mt-1.5 text-[11px] text-gray-500">
+                        RALING Management System · v1.0.0
                     </p>
                 </div>
             </div>
