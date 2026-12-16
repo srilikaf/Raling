@@ -19,3 +19,7 @@ Route::resource('categories', CategoryController::class);
 
 // Manajemen Produk
 Route::resource('products', ProductController::class);
+
+Route::patch('/products/{product}/availability', 
+    [ProductController::class, 'toggleAvailability']
+)->name('products.toggle-availability');

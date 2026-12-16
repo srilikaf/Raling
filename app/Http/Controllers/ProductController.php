@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
+
 class ProductController extends Controller
 {
     public function index()
@@ -24,6 +25,15 @@ class ProductController extends Controller
     {
         return Inertia::render('Products/Create', [
             'categories' => Category::orderBy('name')->get(),
+        ]);
+    }
+
+    public function show(Product $product)
+    {
+        $product->load('category');
+
+        return Inertia::render('Products/Show', [
+            'product' => $product,
         ]);
     }
 
@@ -104,6 +114,21 @@ class ProductController extends Controller
         return redirect()->route('products.index')
             ->with('success', 'Produk berhasil diperbarui.');
     }
+
+
+    public function toggleAvailability(Product $product)
+    {
+        $product->is_available = !$product->is_available;
+        $product->save();
+
+        return redirect()->back()->with(
+            'success',
+            $product->is_available
+                ? 'Produk berhasil diaktifkan.'
+                : 'Produk berhasil dinonaktifkan.'
+        );
+    }
+
 
     public function destroy(Product $product)
     {
