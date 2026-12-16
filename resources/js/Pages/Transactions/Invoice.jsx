@@ -1,5 +1,72 @@
 import React from "react";
-import { Head, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
+import AdminLayout from "@/Layouts/AdminLayout";
+
+const paymentLabels = {
+    cash: "Tunai",
+    transfer: "Transfer Bank",
+    qris: "QRIS",
+};
+
+const paymentStatusMap = {
+    paid: {
+        label: "Lunas",
+        pill: "bg-emerald-50 text-emerald-700",
+        dot: "bg-emerald-500",
+    },
+    unpaid: {
+        label: "Belum Dibayar",
+        pill: "bg-amber-50 text-amber-700",
+        dot: "bg-amber-500",
+    },
+    cancelled: {
+        label: "Dibatalkan",
+        pill: "bg-red-50 text-red-700",
+        dot: "bg-red-500",
+    },
+};
+
+const orderStatusMap = {
+    pending: {
+        label: "Menunggu",
+        pill: "bg-amber-50 text-amber-700",
+        dot: "bg-amber-500",
+    },
+    processing: {
+        label: "Diproses",
+        pill: "bg-blue-50 text-blue-700",
+        dot: "bg-blue-500",
+    },
+    completed: {
+        label: "Selesai",
+        pill: "bg-emerald-50 text-emerald-700",
+        dot: "bg-emerald-500",
+    },
+    cancelled: {
+        label: "Dibatalkan",
+        pill: "bg-red-50 text-red-700",
+        dot: "bg-red-500",
+    },
+};
+
+function StatusBadge({ status }) {
+    return (
+        <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${status.pill}`}
+        >
+            <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+            {status.label}
+        </span>
+    );
+}
+
+function Label({ children }) {
+    return (
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
+            {children}
+        </p>
+    );
+}
 
 export default function Invoice({ transaction }) {
     const formatRupiah = (value) =>
@@ -21,23 +88,16 @@ export default function Invoice({ transaction }) {
         });
     };
 
-    const paymentLabels = {
-        cash: "Tunai",
-        transfer: "Transfer Bank",
-        qris: "QRIS",
+    const payment = paymentStatusMap[transaction.payment_status] || {
+        label: transaction.payment_status,
+        pill: "bg-gray-100 text-gray-600",
+        dot: "bg-gray-400",
     };
 
-    const paymentStatus = {
-        paid: "LUNAS",
-        unpaid: "BELUM DIBAYAR",
-        cancelled: "DIBATALKAN",
-    };
-
-    const orderStatus = {
-        pending: "Menunggu",
-        processing: "Diproses",
-        completed: "Selesai",
-        cancelled: "Dibatalkan",
+    const order = orderStatusMap[transaction.order_status] || {
+        label: transaction.order_status,
+        pill: "bg-gray-100 text-gray-600",
+        dot: "bg-gray-400",
     };
 
     const details = transaction.details || [];
@@ -47,177 +107,186 @@ export default function Invoice({ transaction }) {
         0,
     );
 
-    const statusColor = {
-        paid: "text-emerald-700 bg-emerald-50",
-        unpaid: "text-amber-700 bg-amber-50",
-        cancelled: "text-red-700 bg-red-50",
-    };
-
     return (
-        <>
+        <AdminLayout
+            title="Invoice"
+            subtitle="Pratinjau dan cetak invoice transaksi"
+        >
             <Head title={`Invoice ${transaction.invoice_number}`} />
 
-            <div className="min-h-screen bg-[#e9e5dc] px-4 py-8 md:py-12 print:min-h-0 print:bg-[#fffdf7] print:p-0">
+            <div className="invoice-root space-y-6 pb-10">
                 {/* ACTION BAR */}
-                <div className="max-w-[850px] mx-auto mb-6 flex justify-between items-center print:hidden">
-                    <button
-                        onClick={() =>
-                            router.visit(
-                                route("transactions.show", transaction.id),
-                            )
-                        }
-                        className="flex items-center gap-2 px-5 py-3 bg-white border border-[#ded8cb] rounded-lg text-sm font-semibold text-[#51483e] hover:bg-[#f8f5ee] transition"
-                    >
-                        <span>←</span>
-                        Kembali
-                    </button>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+                    <div className="flex items-center gap-2 text-xs text-gray-400">
+                        <Link
+                            href={route("dashboard")}
+                            className="transition hover:text-[#842630]"
+                        >
+                            Dashboard
+                        </Link>
+                        <span>/</span>
+                        <Link
+                            href={route("transactions.index")}
+                            className="transition hover:text-[#842630]"
+                        >
+                            Transaksi
+                        </Link>
+                        <span>/</span>
+                        <span className="font-semibold text-[#842630]">
+                            Invoice
+                        </span>
+                    </div>
 
-                    <button
-                        onClick={() => window.print()}
-                        className="flex items-center gap-2 px-6 py-3 bg-[#800020] hover:bg-[#620018] rounded-lg text-white text-sm font-bold transition shadow-lg shadow-[#800020]/10"
-                    >
-                        <span>▤</span>
-                        Cetak Invoice
-                    </button>
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                router.visit(
+                                    route("transactions.show", transaction.id),
+                                )
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50"
+                        >
+                            <svg
+                                className="h-4 w-4"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <path d="m15 18-6-6 6-6" />
+                            </svg>
+                            Kembali
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27]"
+                        >
+                            <svg
+                                className="h-4 w-4"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <path d="M7 9V3h10v6" />
+                                <rect
+                                    x="4"
+                                    y="9"
+                                    width="16"
+                                    height="8"
+                                    rx="2"
+                                />
+                                <path d="M7 14h10v7H7z" />
+                            </svg>
+                            Cetak Invoice
+                        </button>
+                    </div>
                 </div>
 
                 {/* INVOICE PAPER */}
-                <main className="relative max-w-[850px] mx-auto bg-[#fffdf7] shadow-2xl shadow-[#55452e]/10 overflow-hidden print:max-w-none print:shadow-none">
-                    {/* TOP DECORATIVE STRIP */}
-                    <div className="h-2 bg-[#800020]" />
+                <div className="invoice-paper relative mx-auto max-w-[900px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none">
+                    <div className="h-1.5 bg-[#842630]" />
 
                     {/* HEADER */}
-                    <header className="avoid-break relative px-7 py-9 md:px-14 md:py-12 print:px-10 print:py-6 border-b border-[#e9e2d5] overflow-hidden">
-                        {/* Decorative sun */}
-                        <div className="absolute right-[-35px] top-[-65px] w-64 h-64 rounded-full border-[22px] border-[#800020]/[0.035] pointer-events-none" />
+                    <header className="avoid-break relative overflow-hidden border-b border-gray-100 px-6 py-8 md:px-10 md:py-10 print:px-8 print:py-5">
+                        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full border-[20px] border-[#842630]/[0.04]" />
 
-                        <div className="absolute right-12 top-10 w-28 h-28 rounded-full bg-[#800020]/[0.035] pointer-events-none" />
-
-                        <div className="relative flex flex-col sm:flex-row sm:justify-between gap-8 print:gap-6">
-                            {/* Brand */}
+                        <div className="relative flex flex-col gap-7 sm:flex-row sm:justify-between print:gap-5">
                             <div>
                                 <div className="flex items-center gap-4">
-                                    <div className="w-16 h-16 rounded-full bg-[#800020] flex items-center justify-center relative shrink-0">
-                                        <div className="w-11 h-11 rounded-full border border-white/70 flex items-center justify-center">
-                                            <span className="text-white text-2xl font-serif">
+                                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#842630]">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/70">
+                                            <span className="font-serif text-xl text-white">
                                                 日
                                             </span>
                                         </div>
                                     </div>
 
                                     <div>
-                                        <h1 className="text-4xl md:text-5xl font-black tracking-[0.12em] text-[#800020]">
+                                        <h1 className="text-3xl font-black tracking-[0.12em] text-[#842630] md:text-4xl">
                                             RALING
                                         </h1>
-
-                                        <p className="text-[10px] font-bold tracking-[0.35em] text-[#887968] mt-1">
+                                        <p className="mt-1 text-[10px] font-bold tracking-[0.35em] text-gray-400">
                                             RAMEN KELILING
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="mt-7 print:mt-3">
-                                    <p className="text-xs text-[#897d6b] tracking-widest">
-                                        味わいの旅
-                                    </p>
-
-                                    <p className="text-sm text-[#756b5d] mt-2">
-                                        Terima kasih telah menjadi bagian dari
-                                        perjalanan rasa RALING.
-                                    </p>
-                                </div>
+                                <p className="mt-6 max-w-sm text-sm text-gray-500 print:mt-3">
+                                    Terima kasih telah menjadi bagian dari
+                                    perjalanan rasa RALING.
+                                </p>
                             </div>
 
-                            {/* Invoice Identity */}
-                            <div className="sm:text-right relative z-10">
-                                <p className="text-[11px] tracking-[0.35em] font-bold text-[#a28e75]">
-                                    OFFICIAL DOCUMENT
-                                </p>
+                            <div className="relative z-10 sm:text-right">
+                                <Label>Invoice</Label>
 
-                                <h2 className="text-3xl font-black tracking-widest text-[#28231e] mt-2">
-                                    INVOICE
-                                </h2>
-
-                                <div className="inline-block mt-4 print:mt-3 px-4 py-3 bg-[#f5eee4] border-l-[3px] border-[#800020] sm:min-w-[210px] sm:text-left">
-                                    <p className="text-[9px] uppercase tracking-widest text-[#98866f]">
-                                        Invoice Number
+                                <div className="mt-3 inline-block rounded-xl border border-gray-100 bg-[#FAFAFA] px-4 py-3 sm:min-w-[220px] sm:text-left print:mt-2">
+                                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                                        Nomor Invoice
                                     </p>
-
-                                    <p className="text-sm font-bold text-[#800020] mt-1">
+                                    <p className="mt-1 text-sm font-bold text-[#842630]">
                                         {transaction.invoice_number}
                                     </p>
                                 </div>
 
-                                <p className="text-xs text-[#827666] mt-3">
+                                <p className="mt-3 text-xs text-gray-500">
                                     {formatDate(transaction.created_at)}
                                 </p>
                             </div>
                         </div>
                     </header>
 
-                    <div className="px-7 py-8 md:px-14 md:py-10 print:px-10 print:py-5">
+                    <div className="px-6 py-7 md:px-10 md:py-9 print:px-8 print:py-5">
                         {/* STATUS */}
-                        <div className="avoid-break flex flex-wrap items-center justify-between gap-4 pb-7 print:pb-4 border-b border-[#e9e2d5]">
+                        <div className="avoid-break flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-6 print:pb-4">
                             <div>
-                                <p className="text-[10px] font-bold tracking-[0.25em] text-[#a08d75]">
-                                    TRANSACTION STATUS
-                                </p>
-
-                                <p className="text-sm font-bold text-[#383027] mt-2">
+                                <Label>Status Transaksi</Label>
+                                <p className="mt-1.5 text-sm font-bold text-[#19191C]">
                                     Informasi transaksi
                                 </p>
                             </div>
 
                             <div className="flex flex-wrap gap-2">
-                                <span
-                                    className={`px-3 py-2 rounded text-[10px] font-black tracking-wider ${statusColor[transaction.payment_status] || "bg-gray-100 text-gray-600"}`}
-                                >
-                                    {paymentStatus[
-                                        transaction.payment_status
-                                    ] || transaction.payment_status}
-                                </span>
-
-                                <span className="px-3 py-2 rounded bg-[#f3eee5] text-[#78654d] text-[10px] font-black tracking-wider">
-                                    {orderStatus[transaction.order_status] ||
-                                        transaction.order_status}
-                                </span>
+                                <StatusBadge status={payment} />
+                                <StatusBadge status={order} />
                             </div>
                         </div>
 
-                        {/* CUSTOMER AND PAYMENT */}
-                        <div className="avoid-break grid grid-cols-1 sm:grid-cols-2 gap-8 md:gap-12 py-9 print:gap-8 print:py-5">
+                        {/* CUSTOMER + PAYMENT */}
+                        <div className="avoid-break grid grid-cols-1 gap-8 py-7 sm:grid-cols-2 md:gap-12 print:gap-8 print:py-4">
                             <section>
-                                <div className="flex items-center gap-3 mb-6 print:mb-4">
-                                    <div className="w-1 h-7 bg-[#800020]" />
-
+                                <div className="mb-5 flex items-center gap-3 print:mb-3">
+                                    <div className="h-7 w-1 rounded-full bg-[#842630]" />
                                     <div>
-                                        <p className="text-[10px] font-bold tracking-[0.2em] text-[#a08d75]">
-                                            CUSTOMER DETAILS
-                                        </p>
-
-                                        <h3 className="text-base font-bold text-[#332b23] mt-1">
+                                        <Label>Pelanggan</Label>
+                                        <h3 className="mt-0.5 text-base font-bold text-[#19191C]">
                                             Informasi Pelanggan
                                         </h3>
                                     </div>
                                 </div>
 
-                                <div className="space-y-5 print:space-y-3">
+                                <div className="space-y-4 print:space-y-2">
                                     <div>
-                                        <p className="text-[10px] uppercase tracking-widest text-[#a08d75]">
+                                        <p className="text-xs text-gray-400">
                                             Nama Pelanggan
                                         </p>
-
-                                        <p className="text-sm font-bold text-[#393027] mt-2 print:mt-1">
+                                        <p className="mt-1 text-sm font-bold text-[#19191C]">
                                             {transaction.customer_name}
                                         </p>
                                     </div>
-
                                     <div>
-                                        <p className="text-[10px] uppercase tracking-widest text-[#a08d75]">
+                                        <p className="text-xs text-gray-400">
                                             Nomor Telepon
                                         </p>
-
-                                        <p className="text-sm font-semibold text-[#554b3e] mt-2 print:mt-1">
+                                        <p className="mt-1 text-sm font-semibold text-gray-700">
                                             {transaction.customer_phone || "-"}
                                         </p>
                                     </div>
@@ -225,27 +294,22 @@ export default function Invoice({ transaction }) {
                             </section>
 
                             <section>
-                                <div className="flex items-center gap-3 mb-6 print:mb-4">
-                                    <div className="w-1 h-7 bg-[#800020]" />
-
+                                <div className="mb-5 flex items-center gap-3 print:mb-3">
+                                    <div className="h-7 w-1 rounded-full bg-[#842630]" />
                                     <div>
-                                        <p className="text-[10px] font-bold tracking-[0.2em] text-[#a08d75]">
-                                            PAYMENT DETAILS
-                                        </p>
-
-                                        <h3 className="text-base font-bold text-[#332b23] mt-1">
+                                        <Label>Pembayaran</Label>
+                                        <h3 className="mt-0.5 text-base font-bold text-[#19191C]">
                                             Informasi Pembayaran
                                         </h3>
                                     </div>
                                 </div>
 
-                                <div className="space-y-5 print:space-y-3">
+                                <div className="space-y-4 print:space-y-2">
                                     <div>
-                                        <p className="text-[10px] uppercase tracking-widest text-[#a08d75]">
+                                        <p className="text-xs text-gray-400">
                                             Metode Pembayaran
                                         </p>
-
-                                        <p className="text-sm font-bold text-[#393027] mt-2 print:mt-1">
+                                        <p className="mt-1 text-sm font-bold text-[#19191C]">
                                             {paymentLabels[
                                                 transaction.payment_method
                                             ] ||
@@ -253,13 +317,11 @@ export default function Invoice({ transaction }) {
                                                 "-"}
                                         </p>
                                     </div>
-
                                     <div>
-                                        <p className="text-[10px] uppercase tracking-widest text-[#a08d75]">
+                                        <p className="text-xs text-gray-400">
                                             Waktu Transaksi
                                         </p>
-
-                                        <p className="text-sm font-semibold text-[#554b3e] mt-2 print:mt-1">
+                                        <p className="mt-1 text-sm font-semibold text-gray-700">
                                             {formatDate(transaction.created_at)}
                                         </p>
                                     </div>
@@ -267,82 +329,64 @@ export default function Invoice({ transaction }) {
                             </section>
                         </div>
 
-                        {/* PRODUCT TABLE (boleh terbelah antar halaman, baris tidak terpotong) */}
-                        <section className="mt-2">
-                            <div className="flex items-end justify-between mb-5 print:mb-3">
+                        {/* PRODUCT TABLE */}
+                        <section>
+                            <div className="mb-4 flex items-end justify-between print:mb-3">
                                 <div>
-                                    <p className="text-[10px] font-bold tracking-[0.25em] text-[#a08d75]">
-                                        ORDER SUMMARY
-                                    </p>
-
-                                    <h3 className="text-xl font-bold text-[#332b23] mt-2 print:mt-1">
+                                    <Label>Ringkasan Pesanan</Label>
+                                    <h3 className="mt-1 text-lg font-bold text-[#19191C]">
                                         Rincian Pesanan
                                     </h3>
                                 </div>
-
-                                <p className="text-xs text-[#98866f]">
+                                <p className="text-xs text-gray-400">
                                     {totalItems} Item
                                 </p>
                             </div>
 
-                            <div className="overflow-x-auto">
-                                <table className="w-full min-w-[580px] text-left border-collapse">
-                                    <thead>
-                                        <tr className="border-y border-[#ded5c6]">
-                                            <th className="py-4 print:py-3 pr-3 text-[10px] tracking-widest uppercase text-[#8d7a63] font-bold w-12">
+                            <div className="overflow-x-auto rounded-xl border border-gray-100 print:rounded-none">
+                                <table className="w-full min-w-[560px] border-collapse text-left">
+                                    <thead className="bg-[#FAFAFA]">
+                                        <tr className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                            <th className="w-14 px-4 py-3.5 print:py-2.5">
                                                 No
                                             </th>
-
-                                            <th className="py-4 print:py-3 px-3 text-[10px] tracking-widest uppercase text-[#8d7a63] font-bold">
+                                            <th className="px-4 py-3.5 print:py-2.5">
                                                 Nama Produk
                                             </th>
-
-                                            <th className="py-4 print:py-3 px-3 text-[10px] tracking-widest uppercase text-[#8d7a63] font-bold text-center">
+                                            <th className="px-4 py-3.5 text-center print:py-2.5">
                                                 Qty
                                             </th>
-
-                                            <th className="py-4 print:py-3 px-3 text-[10px] tracking-widest uppercase text-[#8d7a63] font-bold text-right">
+                                            <th className="px-4 py-3.5 text-right print:py-2.5">
                                                 Harga
                                             </th>
-
-                                            <th className="py-4 print:py-3 pl-3 text-[10px] tracking-widest uppercase text-[#8d7a63] font-bold text-right">
+                                            <th className="px-4 py-3.5 text-right print:py-2.5">
                                                 Subtotal
                                             </th>
                                         </tr>
                                     </thead>
 
-                                    <tbody>
+                                    <tbody className="divide-y divide-gray-100">
                                         {details.length > 0 ? (
                                             details.map((item, index) => (
-                                                <tr
-                                                    key={item.id}
-                                                    className="border-b border-[#eee8de] hover:bg-[#faf7f0] transition-colors"
-                                                >
-                                                    <td className="py-5 print:py-3 pr-3 text-xs text-[#a08d75]">
+                                                <tr key={item.id}>
+                                                    <td className="px-4 py-4 text-xs text-gray-400 print:py-2.5">
                                                         {String(
                                                             index + 1,
                                                         ).padStart(2, "0")}
                                                     </td>
-
-                                                    <td className="py-5 print:py-3 px-3">
-                                                        <p className="text-sm font-bold text-[#393027]">
-                                                            {item.product
-                                                                ?.name ||
-                                                                "Produk tidak tersedia"}
-                                                        </p>
+                                                    <td className="px-4 py-4 text-sm font-bold text-[#19191C] print:py-2.5">
+                                                        {item.product?.name ||
+                                                            "Produk tidak tersedia"}
                                                     </td>
-
-                                                    <td className="py-5 print:py-3 px-3 text-sm text-[#665b4e] text-center">
+                                                    <td className="px-4 py-4 text-center text-sm text-gray-600 print:py-2.5">
                                                         {item.quantity}
                                                     </td>
-
-                                                    <td className="py-5 print:py-3 px-3 text-sm text-[#665b4e] text-right whitespace-nowrap">
+                                                    <td className="whitespace-nowrap px-4 py-4 text-right text-sm text-gray-600 print:py-2.5">
                                                         {formatRupiah(
                                                             item.price,
                                                         )}
                                                     </td>
-
-                                                    <td className="py-5 print:py-3 pl-3 text-sm font-bold text-[#393027] text-right whitespace-nowrap">
+                                                    <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-[#19191C] print:py-2.5">
                                                         {formatRupiah(
                                                             item.subtotal,
                                                         )}
@@ -353,7 +397,7 @@ export default function Invoice({ transaction }) {
                                             <tr>
                                                 <td
                                                     colSpan="5"
-                                                    className="py-12 text-center text-sm text-[#a08d75]"
+                                                    className="px-4 py-12 text-center text-sm text-gray-400"
                                                 >
                                                     Belum ada produk dalam
                                                     transaksi ini.
@@ -365,101 +409,89 @@ export default function Invoice({ transaction }) {
                             </div>
                         </section>
 
-                        {/* TOTAL SUMMARY */}
-                        <section className="avoid-break mt-8 print:mt-5 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-7">
-                            {/* Japanese decoration */}
+                        {/* TOTAL */}
+                        <section className="avoid-break mt-7 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between print:mt-4">
                             <div>
-                                <p className="text-2xl md:text-3xl font-serif text-[#800020] whitespace-nowrap">
+                                <p className="whitespace-nowrap font-serif text-2xl text-[#842630]">
                                     ありがとうございます
                                 </p>
-
-                                <p className="text-[10px] tracking-[0.2em] text-[#a08d75] mt-3 print:mt-2">
+                                <p className="mt-2 text-[10px] tracking-[0.2em] text-gray-400">
                                     ARIGATOU GOZAIMASU
                                 </p>
-
-                                <p className="text-xs text-[#887b69] leading-relaxed mt-3 print:mt-2 max-w-[240px]">
+                                <p className="mt-2 max-w-[240px] text-xs leading-relaxed text-gray-500">
                                     Terima kasih atas kepercayaan Anda menikmati
                                     hidangan RALING.
                                 </p>
                             </div>
 
-                            {/* Total panel */}
-                            <div className="w-full sm:w-[310px] bg-[#f5eee4] p-6 print:p-5 border border-[#e8ddce]">
-                                <div className="flex justify-between text-xs text-[#84745f] mb-4 print:mb-3">
+                            <div className="w-full rounded-2xl border border-gray-100 bg-[#FAFAFA] p-5 sm:w-[310px]">
+                                <div className="mb-3 flex justify-between text-sm text-gray-500">
                                     <span>Total Jenis Produk</span>
-                                    <span className="font-bold text-[#393027]">
+                                    <span className="font-semibold text-[#19191C]">
                                         {details.length}
                                     </span>
                                 </div>
 
-                                <div className="flex justify-between text-xs text-[#84745f] pb-5 print:pb-4 border-b border-[#ddd0bd]">
+                                <div className="flex justify-between border-b border-dashed border-gray-200 pb-4 text-sm text-gray-500">
                                     <span>Total Item</span>
-                                    <span className="font-bold text-[#393027]">
+                                    <span className="font-semibold text-[#19191C]">
                                         {totalItems}
                                     </span>
                                 </div>
 
-                                <p className="text-[10px] font-bold tracking-[0.2em] text-[#927c61] mt-5 print:mt-4">
-                                    GRAND TOTAL
+                                <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
+                                    Grand Total
                                 </p>
-
-                                <p className="text-2xl md:text-[27px] font-black text-[#800020] mt-2 whitespace-nowrap">
+                                <p className="mt-1 whitespace-nowrap text-2xl font-extrabold text-[#842630]">
                                     {formatRupiah(transaction.total_price)}
                                 </p>
                             </div>
                         </section>
 
                         {/* NOTES */}
-                        <section className="avoid-break mt-9 print:mt-5 border-l-2 border-[#800020] pl-5 py-2">
-                            <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#a08d75]">
-                                Catatan Pesanan
-                            </p>
-
-                            <p className="text-sm text-[#665b4e] mt-2 leading-relaxed whitespace-pre-line">
+                        <section className="avoid-break mt-8 border-l-2 border-[#842630] py-1 pl-5 print:mt-4">
+                            <Label>Catatan Pesanan</Label>
+                            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600">
                                 {transaction.notes ||
                                     "Tidak ada catatan untuk transaksi ini."}
                             </p>
                         </section>
 
                         {/* FOOTER */}
-                        <footer className="avoid-break mt-12 pt-8 print:mt-6 print:pt-4 border-t border-[#e9e2d5]">
-                            <div className="flex flex-col sm:flex-row justify-between items-center gap-5">
+                        <footer className="avoid-break mt-10 border-t border-gray-100 pt-7 print:mt-5 print:pt-4">
+                            <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
                                 <div className="text-center sm:text-left">
-                                    <p className="text-lg font-black tracking-[0.2em] text-[#800020]">
+                                    <p className="text-lg font-black tracking-[0.2em] text-[#842630]">
                                         RALING
                                     </p>
-
-                                    <p className="text-[9px] tracking-[0.3em] text-[#a08d75] mt-1">
+                                    <p className="mt-1 text-[9px] tracking-[0.3em] text-gray-400">
                                         RAMEN KELILING
                                     </p>
                                 </div>
 
                                 <div className="text-center sm:text-right">
-                                    <p className="text-sm font-bold text-[#554b3e]">
+                                    <p className="text-sm font-bold text-gray-700">
                                         Terima kasih telah memilih RALING.
                                     </p>
-
-                                    <p className="text-[10px] text-[#a08d75] mt-2">
+                                    <p className="mt-1.5 text-[10px] text-gray-400">
                                         Invoice ini dibuat secara otomatis oleh
                                         sistem RALING.
                                     </p>
                                 </div>
                             </div>
 
-                            {/* Japanese wave-inspired pattern (satu baris) */}
                             <div
-                                className="mt-8 print:mt-4 opacity-40"
+                                className="mt-7 opacity-30 print:mt-4"
                                 style={{
                                     height: "14px",
-                                    backgroundImage: `radial-gradient(circle at 50% 100%, transparent 9px, #800020 9.5px, #800020 10px, transparent 10.5px)`,
+                                    backgroundImage: `radial-gradient(circle at 50% 100%, transparent 9px, #842630 9.5px, #842630 10px, transparent 10.5px)`,
                                     backgroundSize: "24px 14px",
                                     backgroundRepeat: "repeat-x",
-                                    backgroundPosition: "0 0",
                                 }}
                             />
                         </footer>
                     </div>
-                </main>
+                </div>
             </div>
 
             {/* PRINT SETTINGS */}
@@ -470,9 +502,8 @@ export default function Invoice({ transaction }) {
                         margin: 10mm;
                     }
 
-                    /* warna krem mengisi seluruh halaman, termasuk area margin */
                     html, body {
-                        background: #fffdf7 !important;
+                        background: #ffffff !important;
                         margin: 0 !important;
                         padding: 0 !important;
                     }
@@ -482,26 +513,31 @@ export default function Invoice({ transaction }) {
                         print-color-adjust: exact !important;
                     }
 
-                    button {
+                    /* sembunyikan sidebar & topbar AdminLayout saat cetak */
+                    aside,
+                    main > header {
                         display: none !important;
                     }
 
                     main {
-                        width: 100% !important;
-                        max-width: none !important;
-                        box-shadow: none !important;
-                        overflow: visible !important;
+                        margin-left: 0 !important;
+                        min-height: 0 !important;
                     }
 
-                    /* hanya blok kecil yang dijaga agar tidak terpotong;
-                       blok besar (tabel) dibiarkan mengalir antar halaman */
+                    main > div {
+                        padding: 0 !important;
+                    }
+
+                    button {
+                        display: none !important;
+                    }
+
                     .avoid-break,
                     tr {
                         break-inside: avoid;
                         page-break-inside: avoid;
                     }
 
-                    /* header tabel diulang jika pesanan melewati 1 halaman */
                     thead {
                         display: table-header-group;
                     }
@@ -515,6 +551,6 @@ export default function Invoice({ transaction }) {
                     }
                 }
             `}</style>
-        </>
+        </AdminLayout>
     );
 }
