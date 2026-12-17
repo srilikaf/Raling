@@ -45,6 +45,12 @@ const Icon = ({ name, size = 20 }) => {
                 <path d="M16 3v4M8 3v4M3 10h18" />
             </>
         ),
+        report: (
+            <>
+                <path d="M3 3v18h18" />
+                <path d="M8 16v-5M13 16V8M18 16v-3" />
+            </>
+        ),
         utensils: (
             <>
                 <path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3v18M17 3c-3 3-3 8 0 10" />
@@ -83,6 +89,7 @@ const menuGroups = [
         label: "Penjualan",
         items: [
             { label: "Transaksi", href: "/transactions", icon: "transaction" },
+            { label: "Laporan", href: "/reports", icon: "report" },
         ],
     },
     {

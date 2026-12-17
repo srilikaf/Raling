@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\ReportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -79,3 +80,12 @@ Route::get('/transactions/{transaction}/invoice', [
     TransactionController::class,
     'invoice',
 ])->name('transactions.invoice');
+
+/*
+|--------------------------------------------------------------------------
+| Laporan Penjualan
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/reports', [ReportController::class, 'index'])
+    ->name('reports.index');
