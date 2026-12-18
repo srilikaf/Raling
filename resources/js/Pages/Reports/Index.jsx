@@ -9,6 +9,7 @@ const paymentLabels = {
     cash: "Tunai",
     transfer: "Transfer Bank",
     qris: "QRIS",
+    debit: "Debit",
 };
 
 const Icon = ({ name, size = 20, className = "" }) => {
@@ -16,8 +17,7 @@ const Icon = ({ name, size = 20, className = "" }) => {
         wallet: (
             <>
                 <rect x="2" y="5" width="20" height="15" rx="2" />
-                <path d="M2 9h20M16 14h.01" />
-                <path d="M6 5V3h13" />
+                <path d="M2 9h20M16 14h.01M6 5V3h13" />
             </>
         ),
         receipt: (
@@ -128,7 +128,7 @@ const escapeHtml = (value) =>
     );
 
 // =====================================================
-// PRINT PDF FUNCTION
+// CETAK LAPORAN PDF
 // =====================================================
 
 const printReport = ({
@@ -136,11 +136,13 @@ const printReport = ({
     summary,
     dailySales,
     monthlySales,
+    dailyExpenses,
+    monthlyExpenses,
     topProducts,
     recentTransactions,
+    recentExpenses,
 }) => {
     const rupiah = formatRupiah;
-    const methodLabel = (value) => paymentLabels[value] || value || "-";
 
     const longDate = (value) => {
         if (!value) return "-";
@@ -157,15 +159,14 @@ const printReport = ({
             ? `${longDate(filters?.start_date)} – ${longDate(filters?.end_date)}`
             : "Semua periode";
 
-    // columns: [{ render: (item, index) => string, cls: "right" | "center" | "" }]
     const table = (headers, items, columns) => `
         <table>
             <thead>
                 <tr>
                     ${headers
                         .map(
-                            (h, i) =>
-                                `<th class="${columns[i].cls || ""}">${escapeHtml(h)}</th>`,
+                            (header, index) =>
+                                `<th class="${columns[index].cls || ""}">${escapeHtml(header)}</th>`,
                         )
                         .join("")}
                 </tr>
@@ -179,8 +180,8 @@ const printReport = ({
                     <tr>
                         ${columns
                             .map(
-                                (c) =>
-                                    `<td class="${c.cls || ""}">${escapeHtml(c.render(item, index))}</td>`,
+                                (column) =>
+                                    `<td class="${column.cls || ""}">${escapeHtml(column.render(item, index))}</td>`,
                             )
                             .join("")}
                     </tr>`,
@@ -191,89 +192,84 @@ const printReport = ({
             </tbody>
         </table>`;
 
-    // ---------- grafik batang harian (CSS murni, aman untuk cetak) ----------
-    const maxDaily = Math.max(
-        ...dailySales.map((d) => Number(d.total || 0)),
-        1,
+    const chart = (data, color, emptyText) => {
+        const maxValue = Math.max(
+            ...data.map((item) => Number(item.total || 0)),
+            1,
+        );
+
+        if (!data.some((item) => Number(item.total || 0) > 0)) {
+            return `<div class="empty-box">${emptyText}</div>`;
+        }
+
+        const dense = data.length > 16;
+
+        return `
+            <div class="chart">
+                ${data
+                    .map((item) => {
+                        const value = Number(item.total || 0);
+                        const height =
+                            value > 0
+                                ? Math.max((value / maxValue) * 100, 3)
+                                : 1;
+
+                        const label = dense
+                            ? String(item.label || "").split(" ")[0]
+                            : item.label;
+
+                        return `
+                            <div class="bar-col">
+                                <div class="bar-wrap">
+                                    <div class="bar" style="height:${height}%;background:${color}"></div>
+                                </div>
+                                <div class="bar-label">${escapeHtml(label)}</div>
+                            </div>`;
+                    })
+                    .join("")}
+            </div>`;
+    };
+
+    const soldDays = dailySales.filter((item) => Number(item.total || 0) > 0);
+
+    const expenseDays = dailyExpenses.filter(
+        (item) => Number(item.total || 0) > 0,
     );
-    const dense = dailySales.length > 16;
 
-    const chart = dailySales.some((d) => Number(d.total) > 0)
-        ? `
-        <div class="chart">
-            ${dailySales
-                .map((d) => {
-                    const value = Number(d.total || 0);
-                    const h =
-                        value > 0 ? Math.max((value / maxDaily) * 100, 3) : 1;
-                    const label = dense
-                        ? String(d.label || "").split(" ")[0]
-                        : d.label;
+    const splitTable = (items, headers, columns) => {
+        const half = Math.ceil(items.length / 2);
 
-                    return `
-                <div class="bar-col">
-                    <div class="bar-wrap"><div class="bar ${value > 0 ? "" : "zero"}" style="height:${h}%"></div></div>
-                    <div class="bar-label">${escapeHtml(label)}</div>
-                </div>`;
-                })
-                .join("")}
-        </div>`
-        : `<div class="empty-box">Belum ada penjualan pada periode ini.</div>`;
+        if (items.length <= 6) {
+            return table(headers, items, columns);
+        }
 
-    // ---------- tabel harian: hanya hari yang ada penjualan ----------
-    const soldDays = dailySales.filter((d) => Number(d.total) > 0);
-    const emptyDays = dailySales.length - soldDays.length;
-
-    const dailyColumns = [
-        { render: (i) => i.label },
-        { render: (i) => rupiah(i.total), cls: "right" },
-    ];
-
-    const half = Math.ceil(soldDays.length / 2);
-
-    const dailyTables =
-        soldDays.length > 6
-            ? `<div class="two-col">
-                    ${table(["Tanggal", "Penjualan"], soldDays.slice(0, half), dailyColumns)}
-                    ${table(["Tanggal", "Penjualan"], soldDays.slice(half), dailyColumns)}
-               </div>`
-            : table(["Tanggal", "Penjualan"], soldDays, dailyColumns);
+        return `
+            <div class="two-col">
+                ${table(headers, items.slice(0, half), columns)}
+                ${table(headers, items.slice(half), columns)}
+            </div>`;
+    };
 
     const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<title>Laporan Penjualan RALING</title>
+<title>Laporan Keuangan RALING</title>
 <style>
-    /* margin halaman 0 => tidak ada header/footer browser (URL, tanggal);
-       jarak tepi dibuat sendiri lewat tabel pembungkus di bawah */
-    @page { size: A4; margin: 0; }
+    @page { size: A4; margin: 14mm; }
 
     * { box-sizing: border-box; }
 
-    html, body {
+    body {
         margin: 0;
-        padding: 0;
-        background: #fff;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #19191C;
+        font-size: 10px;
+        line-height: 1.45;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
 
-    body {
-        font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-        color: #19191C;
-        font-size: 10.5px;
-        line-height: 1.45;
-    }
-
-    /* pembungkus: thead/tfoot kosong diulang di tiap halaman = margin atas/bawah */
-    table.page { width: 100%; border-collapse: collapse; }
-    table.page > thead > tr > td,
-    table.page > tfoot > tr > td { height: 14mm; padding: 0; border: 0; background: none; }
-    table.page > tbody > tr > td.content { padding: 0 14mm; border: 0; background: none; }
-    table.page > tbody > tr { break-inside: auto; }
-
-    /* ---------- kop ---------- */
     .header {
         display: flex;
         justify-content: space-between;
@@ -281,202 +277,349 @@ const printReport = ({
         padding-bottom: 12px;
         border-bottom: 3px solid #842630;
     }
-    .brand { color: #842630; font-size: 26px; font-weight: 800; letter-spacing: 3px; line-height: 1; }
-    .brand-sub { color: #8a8a8a; font-size: 9px; letter-spacing: 3.5px; margin-top: 5px; }
+
+    .brand {
+        color: #842630;
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: 3px;
+    }
+
+    .brand-sub {
+        color: #888;
+        font-size: 9px;
+        letter-spacing: 3px;
+    }
+
     .doc-title { text-align: right; }
-    .doc-title h1 { margin: 0; font-size: 16px; letter-spacing: 1.5px; }
-    .doc-title p { margin: 3px 0 0; color: #8a8a8a; font-size: 9.5px; }
+    .doc-title h1 { margin: 0; font-size: 16px; }
+    .doc-title p { margin: 3px 0 0; color: #888; }
 
     .meta {
         display: flex;
         gap: 10px;
-        margin: 14px 0 4px;
+        margin: 14px 0;
     }
+
     .meta div {
         flex: 1;
-        background: #FAFAFA;
+        padding: 8px 10px;
+        background: #fafafa;
         border: 1px solid #eee;
         border-left: 3px solid #842630;
-        border-radius: 4px;
-        padding: 8px 11px;
     }
-    .meta small { display: block; color: #8a8a8a; font-size: 8.5px; letter-spacing: 1px; text-transform: uppercase; }
-    .meta strong { font-size: 11px; }
 
-    /* ---------- seksi ---------- */
-    .section { margin-top: 18px; break-inside: avoid; page-break-inside: avoid; }
-    .section.flow { break-inside: auto; page-break-inside: auto; }
+    .meta small {
+        display: block;
+        color: #888;
+        font-size: 8px;
+        text-transform: uppercase;
+    }
+
+    .meta strong { font-size: 10px; }
+
+    .section {
+        margin-top: 18px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
 
     .section-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 10.5px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        text-transform: uppercase;
-        color: #842630;
         margin: 0 0 8px;
+        color: #842630;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
     }
-    .section-title::before {
-        content: "";
-        width: 3px;
-        height: 12px;
-        background: #842630;
-        border-radius: 2px;
+
+    .summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 9px;
     }
-    .section-note { color: #8a8a8a; font-size: 9px; margin: 6px 0 0; }
 
-    /* ---------- ringkasan ---------- */
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .card { border: 1px solid #e8e8e8; border-radius: 8px; padding: 11px 13px; }
-    .card small { display: block; color: #8a8a8a; font-size: 9px; margin-bottom: 5px; }
-    .card strong { font-size: 15px; font-weight: 800; }
-    .card.primary { background: #842630; border-color: #842630; color: #fff; }
-    .card.primary small { color: rgba(255,255,255,.75); }
+    .card {
+        padding: 11px;
+        border: 1px solid #e8e8e8;
+        border-radius: 7px;
+    }
 
-    /* ---------- grafik ---------- */
+    .card small {
+        display: block;
+        margin-bottom: 5px;
+        color: #888;
+        font-size: 8px;
+    }
+
+    .card strong { font-size: 13px; }
+    .card.primary { background: #842630; color: white; }
+    .card.primary small { color: #eee; }
+    .card.green { background: #ecfdf5; border-color: #bbf7d0; }
+    .card.green strong { color: #047857; }
+    .card.red { background: #fef2f2; border-color: #fecaca; }
+    .card.red strong { color: #b91c1c; }
+
     .chart {
         display: flex;
         align-items: flex-end;
         gap: 3px;
-        height: 118px;
+        height: 110px;
         padding: 0 2px;
-        border-bottom: 1px solid #e5e5e5;
+        border-bottom: 1px solid #ddd;
     }
-    .bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-    .bar-wrap { flex: 1; display: flex; align-items: flex-end; }
-    .bar { width: 100%; background: #842630; border-radius: 2px 2px 0 0; }
-    .bar.zero { background: #e5e5e5; }
-    .bar-label { text-align: center; font-size: 7px; color: #8a8a8a; margin-top: 3px; white-space: nowrap; overflow: hidden; }
-    .empty-box { border: 1px dashed #d8d8d8; border-radius: 8px; padding: 22px; text-align: center; color: #8a8a8a; }
 
-    /* ---------- tabel ---------- */
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .bar-col {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+    }
 
-    table.data { }
-    table { width: 100%; border-collapse: collapse; }
-    table:not(.page) th {
+    .bar-wrap {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+    }
+
+    .bar {
+        width: 100%;
+        border-radius: 2px 2px 0 0;
+    }
+
+    .bar-label {
+        margin-top: 3px;
+        overflow: hidden;
+        text-align: center;
+        white-space: nowrap;
+        color: #888;
+        font-size: 7px;
+    }
+
+    .empty-box {
+        padding: 20px;
+        border: 1px dashed #ddd;
+        text-align: center;
+        color: #888;
+    }
+
+    .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        align-items: start;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    th {
+        padding: 6px 7px;
         background: #842630;
-        color: #fff;
-        font-size: 8.5px;
-        font-weight: 700;
-        letter-spacing: .8px;
-        text-transform: uppercase;
+        color: white;
+        font-size: 8px;
         text-align: left;
-        padding: 6px 8px;
     }
-    table:not(.page) td {
-        padding: 5.5px 8px;
-        border-bottom: 1px solid #ececec;
+
+    td {
+        padding: 5px 7px;
+        border-bottom: 1px solid #eee;
         vertical-align: middle;
     }
-    table:not(.page) tbody tr:nth-child(even) td { background: #FAFAFA; }
-    table:not(.page) tr { break-inside: avoid; page-break-inside: avoid; }
-    table:not(.page) thead { display: table-header-group; }
 
-    .right { text-align: right !important; white-space: nowrap; }
-    .center { text-align: center !important; }
-    .empty { text-align: center !important; color: #8a8a8a; padding: 14px !important; }
+    tbody tr:nth-child(even) td { background: #fafafa; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    thead { display: table-header-group; }
+
+    .right { text-align: right; white-space: nowrap; }
+    .center { text-align: center; }
+    .empty { padding: 14px; text-align: center; color: #888; }
+
+    .note {
+        margin-top: 6px;
+        color: #888;
+        font-size: 8px;
+    }
 
     .footer {
         margin-top: 22px;
         padding-top: 9px;
-        border-top: 1px solid #e5e5e5;
+        border-top: 1px solid #ddd;
         display: flex;
         justify-content: space-between;
-        color: #8a8a8a;
-        font-size: 8.5px;
+        color: #888;
+        font-size: 8px;
     }
 </style>
 </head>
 <body>
-<table class="page">
-<thead><tr><td></td></tr></thead>
-<tfoot><tr><td></td></tr></tfoot>
-<tbody><tr><td class="content">
 
-    <div class="header">
-        <div>
-            <div class="brand">RALING</div>
-            <div class="brand-sub">RAMEN KELILING</div>
+<div class="header">
+    <div>
+        <div class="brand">RALING</div>
+        <div class="brand-sub">RAMEN KELILING</div>
+    </div>
+    <div class="doc-title">
+        <h1>LAPORAN KEUANGAN</h1>
+        <p>Laporan penjualan dan pengeluaran</p>
+    </div>
+</div>
+
+<div class="meta">
+    <div>
+        <small>Periode laporan</small>
+        <strong>${escapeHtml(periodText)}</strong>
+    </div>
+    <div>
+        <small>Status pendapatan</small>
+        <strong>Transaksi lunas</strong>
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-title">Ringkasan keuangan</div>
+    <div class="summary">
+        <div class="card primary">
+            <small>Total pendapatan</small>
+            <strong>${escapeHtml(rupiah(summary?.total_revenue))}</strong>
         </div>
-        <div class="doc-title">
-            <h1>LAPORAN PENJUALAN</h1>
-            <p>Dokumen laporan bisnis</p>
+        <div class="card red">
+            <small>Total pengeluaran</small>
+            <strong>${escapeHtml(rupiah(summary?.total_expenses))}</strong>
+        </div>
+        <div class="card green">
+            <small>Laba bersih</small>
+            <strong>${escapeHtml(rupiah(summary?.net_profit))}</strong>
         </div>
     </div>
+</div>
 
-    <div class="meta">
-        <div><small>Periode laporan</small><strong>${escapeHtml(periodText)}</strong></div>
-        <div><small>Status transaksi</small><strong>Pembayaran lunas</strong></div>
-    </div>
-
-    <div class="section">
-        <div class="section-title">Ringkasan penjualan</div>
-        <div class="summary">
-            <div class="card primary"><small>Total pendapatan</small><strong>${escapeHtml(rupiah(summary?.total_revenue))}</strong></div>
-            <div class="card"><small>Total transaksi</small><strong>${escapeHtml(formatNumber(summary?.total_transactions))}</strong></div>
-            <div class="card"><small>Rata-rata transaksi</small><strong>${escapeHtml(rupiah(summary?.average_transaction))}</strong></div>
+<div class="section">
+    <div class="section-title">Ringkasan transaksi</div>
+    <div class="summary">
+        <div class="card">
+            <small>Total transaksi lunas</small>
+            <strong>${escapeHtml(formatNumber(summary?.total_transactions))}</strong>
+        </div>
+        <div class="card">
+            <small>Rata-rata transaksi</small>
+            <strong>${escapeHtml(rupiah(summary?.average_transaction))}</strong>
+        </div>
+        <div class="card">
+            <small>Perhitungan</small>
+            <strong>Pendapatan - Pengeluaran</strong>
         </div>
     </div>
+</div>
 
-    <div class="section">
-        <div class="section-title">Grafik penjualan harian</div>
-        ${chart}
-    </div>
+<div class="section">
+    <div class="section-title">Grafik penjualan harian</div>
+    ${chart(dailySales, "#842630", "Belum ada penjualan pada periode ini.")}
+</div>
 
-    <div class="section">
-        <div class="section-title">Rincian penjualan harian</div>
-        ${dailyTables}
-        ${
-            emptyDays > 0
-                ? `<p class="section-note">* ${emptyDays} hari lain pada periode ini tidak ada penjualan.</p>`
-                : ""
-        }
-    </div>
+<div class="section">
+    <div class="section-title">Grafik pengeluaran harian</div>
+    ${chart(dailyExpenses, "#D97706", "Belum ada pengeluaran pada periode ini.")}
+</div>
 
-    <div class="section">
-        <div class="section-title">Penjualan bulanan</div>
-        ${table(["Bulan", "Total penjualan"], monthlySales, [
-            { render: (i) => i.label },
-            { render: (i) => rupiah(i.total), cls: "right" },
-        ])}
-    </div>
+<div class="section">
+    <div class="section-title">Rincian penjualan harian</div>
+    ${splitTable(
+        soldDays,
+        ["Tanggal", "Penjualan"],
+        [
+            { render: (item) => item.label },
+            { render: (item) => rupiah(item.total), cls: "right" },
+        ],
+    )}
+</div>
 
-    <div class="section">
-        <div class="section-title">5 produk terlaris</div>
-        ${table(["No", "Nama produk", "Terjual", "Pendapatan"], topProducts, [
-            { render: (_, i) => String(i + 1), cls: "center" },
-            { render: (i) => i.name },
-            { render: (i) => formatNumber(i.total_sold), cls: "right" },
-            { render: (i) => rupiah(i.total_revenue), cls: "right" },
-        ])}
-    </div>
+<div class="section">
+    <div class="section-title">Rincian pengeluaran harian</div>
+    ${splitTable(
+        expenseDays,
+        ["Tanggal", "Pengeluaran"],
+        [
+            { render: (item) => item.label },
+            { render: (item) => rupiah(item.total), cls: "right" },
+        ],
+    )}
+</div>
 
-    <div class="section">
-        <div class="section-title">10 transaksi terbaru</div>
-        ${table(
-            ["Invoice", "Pelanggan", "Tanggal", "Pembayaran", "Total"],
-            recentTransactions,
-            [
-                { render: (i) => i.invoice_number },
-                { render: (i) => i.customer_name },
-                { render: (i) => formatDateTime(i.created_at) },
-                { render: (i) => methodLabel(i.payment_method) },
-                { render: (i) => rupiah(i.total_price), cls: "right" },
-            ],
-        )}
-        <p class="section-note">* Laporan ini hanya mencakup transaksi dengan status pembayaran lunas.</p>
-    </div>
+<div class="section">
+    <div class="section-title">Penjualan bulanan</div>
+    ${table(["Bulan", "Total penjualan"], monthlySales, [
+        { render: (item) => item.label },
+        { render: (item) => rupiah(item.total), cls: "right" },
+    ])}
+</div>
 
-    <div class="footer">
-        <span>RALING – Ramen Keliling</span>
-        <span>Dicetak: ${escapeHtml(new Date().toLocaleString("id-ID"))}</span>
-    </div>
+<div class="section">
+    <div class="section-title">Pengeluaran bulanan</div>
+    ${table(["Bulan", "Total pengeluaran"], monthlyExpenses, [
+        { render: (item) => item.label },
+        { render: (item) => rupiah(item.total), cls: "right" },
+    ])}
+</div>
 
-</td></tr></tbody>
-</table>
+<div class="section">
+    <div class="section-title">5 produk terlaris</div>
+    ${table(["No", "Nama produk", "Terjual", "Pendapatan"], topProducts, [
+        { render: (_, index) => String(index + 1), cls: "center" },
+        { render: (item) => item.name },
+        { render: (item) => formatNumber(item.total_sold), cls: "right" },
+        { render: (item) => rupiah(item.total_revenue), cls: "right" },
+    ])}
+</div>
+
+<div class="section">
+    <div class="section-title">Transaksi terbaru</div>
+    ${table(
+        ["Invoice", "Pelanggan", "Tanggal", "Pembayaran", "Total"],
+        recentTransactions,
+        [
+            { render: (item) => item.invoice_number },
+            { render: (item) => item.customer_name },
+            { render: (item) => formatDateTime(item.created_at) },
+            {
+                render: (item) =>
+                    paymentLabels[item.payment_method] ||
+                    item.payment_method ||
+                    "-",
+            },
+            { render: (item) => rupiah(item.total_price), cls: "right" },
+        ],
+    )}
+</div>
+
+<div class="section">
+    <div class="section-title">Pengeluaran terbaru</div>
+    ${table(
+        ["Nomor", "Kategori", "Keterangan", "Tanggal", "Jumlah"],
+        recentExpenses,
+        [
+            { render: (item) => item.expense_number },
+            { render: (item) => item.category },
+            { render: (item) => item.description },
+            { render: (item) => formatDate(item.expense_date) },
+            { render: (item) => rupiah(item.amount), cls: "right" },
+        ],
+    )}
+</div>
+
+<p class="note">
+    * Pendapatan dihitung dari transaksi dengan status pembayaran lunas.
+    Laba bersih dihitung dari total pendapatan dikurangi total pengeluaran.
+</p>
+
+<div class="footer">
+    <span>RALING – Ramen Keliling</span>
+    <span>Dicetak: ${escapeHtml(new Date().toLocaleString("id-ID"))}</span>
+</div>
 
 <script>
     window.onload = function () {
@@ -500,6 +643,10 @@ const printReport = ({
     printWindow.document.write(html);
     printWindow.document.close();
 };
+
+// =====================================================
+// KOMPONEN UI
+// =====================================================
 
 const StatCard = ({ title, value, description, icon, iconBg }) => (
     <div className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -556,10 +703,22 @@ const EmptyState = ({ icon, title, desc, className = "h-52" }) => (
     </div>
 );
 
-const ChartCard = ({ title, subtitle, data = [] }) => {
-    const maxValue = Math.max(...data.map((item) => Number(item.total)), 1);
+const ChartCard = ({
+    title,
+    subtitle,
+    data = [],
+    color = "#842630",
+    emptyTitle = "Belum ada data",
+    emptyDesc = "Data akan muncul setelah terdapat catatan.",
+}) => {
+    const maxValue = Math.max(
+        ...data.map((item) => Number(item.total || 0)),
+        1,
+    );
+
     const total = data.reduce((sum, item) => sum + Number(item.total || 0), 0);
-    const hasData = data.some((item) => Number(item.total) > 0);
+
+    const hasData = data.some((item) => Number(item.total || 0) > 0);
 
     return (
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm md:p-6">
@@ -572,7 +731,7 @@ const ChartCard = ({ title, subtitle, data = [] }) => {
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
                             Total
                         </p>
-                        <p className="text-sm font-extrabold text-[#842630]">
+                        <p className="text-sm font-extrabold" style={{ color }}>
                             {formatRupiah(total)}
                         </p>
                     </div>
@@ -582,9 +741,10 @@ const ChartCard = ({ title, subtitle, data = [] }) => {
             {hasData ? (
                 <div className="flex h-56 items-end gap-2 overflow-x-auto border-b border-gray-100 pb-2">
                     {data.map((item, index) => {
+                        const value = Number(item.total || 0);
                         const height = Math.max(
-                            (Number(item.total) / maxValue) * 100,
-                            item.total > 0 ? 4 : 0,
+                            (value / maxValue) * 100,
+                            value > 0 ? 4 : 0,
                         );
 
                         return (
@@ -597,12 +757,15 @@ const ChartCard = ({ title, subtitle, data = [] }) => {
                                         <p className="font-semibold">
                                             {item.label}
                                         </p>
-                                        <p>{formatRupiah(item.total)}</p>
+                                        <p>{formatRupiah(value)}</p>
                                     </div>
 
                                     <div
-                                        className="w-full max-w-[42px] rounded-t-md bg-[#842630] transition-all duration-300 group-hover:bg-[#6d1e27]"
-                                        style={{ height: `${height}%` }}
+                                        className="w-full max-w-[42px] rounded-t-md transition-all duration-300"
+                                        style={{
+                                            height: `${height}%`,
+                                            backgroundColor: color,
+                                        }}
                                     />
                                 </div>
 
@@ -614,23 +777,26 @@ const ChartCard = ({ title, subtitle, data = [] }) => {
                     })}
                 </div>
             ) : (
-                <EmptyState
-                    icon="chart"
-                    title="Belum ada data penjualan"
-                    desc="Data akan muncul setelah transaksi dibayar."
-                />
+                <EmptyState icon="chart" title={emptyTitle} desc={emptyDesc} />
             )}
         </section>
     );
 };
+
+// =====================================================
+// HALAMAN LAPORAN
+// =====================================================
 
 export default function Index({
     filters,
     summary,
     dailySales = [],
     monthlySales = [],
+    dailyExpenses = [],
+    monthlyExpenses = [],
     topProducts = [],
     recentTransactions = [],
+    recentExpenses = [],
 }) {
     const filterStart = filters?.start_date || "";
     const filterEnd = filters?.end_date || "";
@@ -658,9 +824,11 @@ export default function Index({
         );
     };
 
+    // =================================================
+    // EXPORT CSV
+    // =================================================
+
     const exportCSV = () => {
-        // Angka ditulis polos agar dibaca Excel sebagai angka; teks diberi kutip
-        // dan diamankan dari karakter formula (= + - @).
         const cell = (value) => {
             if (typeof value === "number" && Number.isFinite(value)) {
                 return String(value);
@@ -668,7 +836,9 @@ export default function Index({
 
             let text = String(value ?? "");
 
-            if (/^[=+\-@]/.test(text)) text = `'${text}`;
+            if (/^[=+\-@]/.test(text)) {
+                text = `'${text}`;
+            }
 
             return `"${text.replace(/"/g, '""')}"`;
         };
@@ -681,11 +851,13 @@ export default function Index({
                 : "Semua periode";
 
         const rows = [
-            ["LAPORAN PENJUALAN RALING"],
+            ["LAPORAN KEUANGAN RALING"],
             ["Periode", periode],
             [],
-            ["RINGKASAN"],
+            ["RINGKASAN KEUANGAN"],
             ["Total Pendapatan (Rp)", num(summary?.total_revenue)],
+            ["Total Pengeluaran (Rp)", num(summary?.total_expenses)],
+            ["Laba Bersih (Rp)", num(summary?.net_profit)],
             ["Total Transaksi", num(summary?.total_transactions)],
             ["Rata-rata Transaksi (Rp)", num(summary?.average_transaction)],
             [],
@@ -695,6 +867,21 @@ export default function Index({
                 item.date || item.label,
                 num(item.total),
             ]),
+            [],
+            ["PENGELUARAN HARIAN"],
+            ["Tanggal", "Total Pengeluaran (Rp)"],
+            ...dailyExpenses.map((item) => [
+                item.date || item.label,
+                num(item.total),
+            ]),
+            [],
+            ["PENJUALAN BULANAN"],
+            ["Bulan", "Total Penjualan (Rp)"],
+            ...monthlySales.map((item) => [item.label, num(item.total)]),
+            [],
+            ["PENGELUARAN BULANAN"],
+            ["Bulan", "Total Pengeluaran (Rp)"],
+            ...monthlyExpenses.map((item) => [item.label, num(item.total)]),
             [],
             ["PRODUK TERLARIS"],
             ["No", "Nama Produk", "Jumlah Terjual", "Total Pendapatan (Rp)"],
@@ -722,10 +909,28 @@ export default function Index({
                     "-",
                 num(transaction.total_price),
             ]),
+            [],
+            ["PENGELUARAN TERBARU"],
+            [
+                "Nomor Pengeluaran",
+                "Kategori",
+                "Keterangan",
+                "Tanggal",
+                "Metode Pembayaran",
+                "Jumlah (Rp)",
+            ],
+            ...recentExpenses.map((expense) => [
+                expense.expense_number,
+                expense.category,
+                expense.description,
+                formatDate(expense.expense_date),
+                paymentLabels[expense.payment_method] ||
+                    expense.payment_method ||
+                    "-",
+                num(expense.amount),
+            ]),
         ];
 
-        // Titik koma + "sep=;" agar Excel (regional Indonesia maupun lainnya)
-        // memisahkan kolom dengan benar.
         const csvContent =
             "sep=;\n" + rows.map((row) => row.map(cell).join(";")).join("\r\n");
 
@@ -737,7 +942,8 @@ export default function Index({
         const link = document.createElement("a");
 
         link.href = url;
-        link.download = `laporan-penjualan-${filterStart || "semua"}-${filterEnd || "periode"}.csv`;
+        link.download = `laporan-keuangan-${filterStart || "semua"}-${filterEnd || "periode"}.csv`;
+
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -756,13 +962,13 @@ export default function Index({
 
     return (
         <AdminLayout
-            title="Laporan Penjualan"
-            subtitle="Pantau performa penjualan dan perkembangan bisnis RALING"
+            title="Laporan Keuangan"
+            subtitle="Pantau pendapatan, pengeluaran, dan laba bersih RALING"
         >
-            <Head title="Laporan Penjualan" />
+            <Head title="Laporan Keuangan" />
 
             <div className="space-y-6 pb-10">
-                {/* Breadcrumb + aksi */}
+                {/* BREADCRUMB DAN AKSI */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2 text-xs text-gray-400">
                         <Link
@@ -773,7 +979,7 @@ export default function Index({
                         </Link>
                         <span>/</span>
                         <span className="font-semibold text-[#842630]">
-                            Laporan
+                            Laporan Keuangan
                         </span>
                     </div>
 
@@ -786,8 +992,11 @@ export default function Index({
                                     summary,
                                     dailySales,
                                     monthlySales,
+                                    dailyExpenses,
+                                    monthlyExpenses,
                                     topProducts,
                                     recentTransactions,
+                                    recentExpenses,
                                 })
                             }
                             className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50"
@@ -807,7 +1016,7 @@ export default function Index({
                     </div>
                 </div>
 
-                {/* Ringkasan */}
+                {/* RINGKASAN KEUANGAN */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <StatCard
                         title="Total Pendapatan"
@@ -816,23 +1025,41 @@ export default function Index({
                         icon="wallet"
                         iconBg="bg-emerald-50 text-emerald-600"
                     />
+
+                    <StatCard
+                        title="Total Pengeluaran"
+                        value={formatRupiah(summary?.total_expenses)}
+                        description="Seluruh biaya pada periode terpilih"
+                        icon="receipt"
+                        iconBg="bg-red-50 text-red-600"
+                    />
+
+                    <StatCard
+                        title="Laba Bersih"
+                        value={formatRupiah(summary?.net_profit)}
+                        description="Pendapatan dikurangi pengeluaran"
+                        icon="money"
+                        iconBg="bg-blue-50 text-blue-600"
+                    />
+
                     <StatCard
                         title="Total Transaksi"
                         value={formatNumber(summary?.total_transactions)}
-                        description="Jumlah transaksi yang berhasil dibayar"
+                        description="Jumlah transaksi yang sudah dibayar"
                         icon="receipt"
                         iconBg="bg-blue-50 text-blue-600"
                     />
+
                     <StatCard
                         title="Rata-rata Transaksi"
                         value={formatRupiah(summary?.average_transaction)}
                         description="Rata-rata nilai setiap transaksi"
-                        icon="money"
+                        icon="chart"
                         iconBg="bg-amber-50 text-amber-600"
                     />
                 </div>
 
-                {/* Filter */}
+                {/* FILTER PERIODE */}
                 <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm md:p-6">
                     <SectionHeader
                         icon="filter"
@@ -866,12 +1093,14 @@ export default function Index({
                                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                                     {field.label}
                                 </label>
+
                                 <div className="relative">
                                     <Icon
                                         name="calendar"
                                         size={16}
                                         className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                                     />
+
                                     <input
                                         type="date"
                                         name={field.name}
@@ -905,20 +1134,44 @@ export default function Index({
                     </form>
                 </section>
 
-                {/* Grafik */}
+                {/* GRAFIK PENJUALAN DAN PENGELUARAN */}
                 <ChartCard
                     title="Grafik Penjualan Harian"
-                    subtitle="Perkembangan pendapatan berdasarkan tanggal yang dipilih."
+                    subtitle="Perkembangan pendapatan berdasarkan tanggal."
                     data={dailySales}
+                    color="#842630"
+                    emptyTitle="Belum ada data penjualan"
+                    emptyDesc="Data muncul setelah transaksi dibayar."
                 />
 
                 <ChartCard
-                    title="Grafik Penjualan Bulanan"
-                    subtitle="Perbandingan pendapatan selama 6 bulan terakhir."
-                    data={monthlySales}
+                    title="Grafik Pengeluaran Harian"
+                    subtitle="Perkembangan biaya berdasarkan tanggal."
+                    data={dailyExpenses}
+                    color="#D97706"
+                    emptyTitle="Belum ada data pengeluaran"
+                    emptyDesc="Data muncul setelah pengeluaran dicatat."
                 />
 
-                {/* Produk terlaris */}
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <ChartCard
+                        title="Penjualan Bulanan"
+                        subtitle="Perbandingan pendapatan selama 6 bulan terakhir."
+                        data={monthlySales}
+                        color="#842630"
+                        emptyTitle="Belum ada penjualan bulanan"
+                    />
+
+                    <ChartCard
+                        title="Pengeluaran Bulanan"
+                        subtitle="Perbandingan pengeluaran selama 6 bulan terakhir."
+                        data={monthlyExpenses}
+                        color="#D97706"
+                        emptyTitle="Belum ada pengeluaran bulanan"
+                    />
+                </div>
+
+                {/* PRODUK TERLARIS */}
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
                     <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm md:p-6 xl:col-span-3">
                         <SectionHeader
@@ -996,7 +1249,6 @@ export default function Index({
                         )}
                     </section>
 
-                    {/* Ringkasan produk */}
                     <section className="flex flex-col justify-between rounded-2xl bg-[#842630] p-6 text-white shadow-sm xl:col-span-2">
                         <div>
                             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">
@@ -1006,9 +1258,11 @@ export default function Index({
                             <p className="mt-6 text-sm text-white/70">
                                 Total Produk Terjual
                             </p>
+
                             <h2 className="mt-2 text-4xl font-extrabold tracking-tight">
                                 {formatNumber(totalProductsSold)}
                             </h2>
+
                             <p className="mt-2 text-xs text-white/60">
                                 Akumulasi jumlah produk dari 5 produk terlaris.
                             </p>
@@ -1018,9 +1272,11 @@ export default function Index({
                             <p className="text-xs text-white/60">
                                 Produk dengan penjualan tertinggi
                             </p>
+
                             <h3 className="mt-2 text-lg font-bold">
                                 {topProducts[0]?.name || "Belum tersedia"}
                             </h3>
+
                             {topProducts[0] && (
                                 <p className="mt-1 text-sm text-white/70">
                                     {formatNumber(topProducts[0].total_sold)}{" "}
@@ -1031,7 +1287,7 @@ export default function Index({
                     </section>
                 </div>
 
-                {/* Transaksi terbaru */}
+                {/* TRANSAKSI TERBARU */}
                 <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                     <div className="p-5 pb-0 md:p-6 md:pb-0">
                         <SectionHeader
@@ -1095,16 +1351,19 @@ export default function Index({
                                                             }
                                                         </Link>
                                                     </td>
+
                                                     <td className="px-6 py-4 text-sm font-medium text-gray-700">
                                                         {
                                                             transaction.customer_name
                                                         }
                                                     </td>
+
                                                     <td className="px-6 py-4 text-xs text-gray-500">
                                                         {formatDateTime(
                                                             transaction.created_at,
                                                         )}
                                                     </td>
+
                                                     <td className="px-6 py-4 text-sm text-gray-600">
                                                         {paymentLabels[
                                                             transaction
@@ -1113,11 +1372,13 @@ export default function Index({
                                                             transaction.payment_method ||
                                                             "-"}
                                                     </td>
+
                                                     <td className="px-6 py-4 text-right text-sm font-bold text-[#19191C]">
                                                         {formatRupiah(
                                                             transaction.total_price,
                                                         )}
                                                     </td>
+
                                                     <td className="px-6 py-4 text-center">
                                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                                                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1144,6 +1405,114 @@ export default function Index({
                                 icon="receipt"
                                 title="Belum ada transaksi"
                                 desc="Tidak ditemukan transaksi lunas pada periode ini."
+                                className="h-48"
+                            />
+                        </div>
+                    )}
+                </section>
+
+                {/* PENGELUARAN TERBARU */}
+                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <div className="p-5 pb-0 md:p-6 md:pb-0">
+                        <SectionHeader
+                            icon="wallet"
+                            tone="bg-amber-50 text-amber-600"
+                            title="Pengeluaran Terbaru"
+                            desc="10 catatan pengeluaran pada periode laporan."
+                            right={
+                                <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                    Pengeluaran
+                                </span>
+                            }
+                        />
+                    </div>
+
+                    {recentExpenses.length > 0 ? (
+                        <>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[850px] text-left">
+                                    <thead className="bg-[#FAFAFA]">
+                                        <tr className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                            <th className="px-6 py-3.5">
+                                                Nomor
+                                            </th>
+                                            <th className="px-6 py-3.5">
+                                                Kategori
+                                            </th>
+                                            <th className="px-6 py-3.5">
+                                                Keterangan
+                                            </th>
+                                            <th className="px-6 py-3.5">
+                                                Tanggal
+                                            </th>
+                                            <th className="px-6 py-3.5">
+                                                Pembayaran
+                                            </th>
+                                            <th className="px-6 py-3.5 text-right">
+                                                Jumlah
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-gray-100">
+                                        {recentExpenses.map((expense) => (
+                                            <tr
+                                                key={expense.id}
+                                                className="transition hover:bg-gray-50/60"
+                                            >
+                                                <td className="px-6 py-4 text-sm font-bold text-[#842630]">
+                                                    {expense.expense_number}
+                                                </td>
+
+                                                <td className="px-6 py-4">
+                                                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                                        {expense.category}
+                                                    </span>
+                                                </td>
+
+                                                <td className="max-w-[220px] truncate px-6 py-4 text-sm text-gray-700">
+                                                    {expense.description}
+                                                </td>
+
+                                                <td className="px-6 py-4 text-xs text-gray-500">
+                                                    {formatDate(
+                                                        expense.expense_date,
+                                                    )}
+                                                </td>
+
+                                                <td className="px-6 py-4 text-sm text-gray-600">
+                                                    {paymentLabels[
+                                                        expense.payment_method
+                                                    ] ||
+                                                        expense.payment_method ||
+                                                        "-"}
+                                                </td>
+
+                                                <td className="px-6 py-4 text-right text-sm font-bold text-red-600">
+                                                    {formatRupiah(
+                                                        expense.amount,
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="border-t border-gray-100 px-6 py-4">
+                                <p className="text-xs text-gray-400">
+                                    Menampilkan {recentExpenses.length}{" "}
+                                    pengeluaran terbaru.
+                                </p>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="px-5 pb-6 md:px-6">
+                            <EmptyState
+                                icon="wallet"
+                                title="Belum ada pengeluaran"
+                                desc="Tidak ditemukan pengeluaran pada periode ini."
                                 className="h-48"
                             />
                         </div>

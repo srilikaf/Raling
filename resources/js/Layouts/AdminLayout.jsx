@@ -51,6 +51,13 @@ const Icon = ({ name, size = 20 }) => {
                 <path d="M8 16v-5M13 16V8M18 16v-3" />
             </>
         ),
+        expense: (
+            <>
+                <rect x="3" y="5" width="18" height="15" rx="2" />
+                <path d="M3 9h18M16 14h2" />
+                <path d="M3 5l2-2h14" />
+            </>
+        ),
         utensils: (
             <>
                 <path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3v18M17 3c-3 3-3 8 0 10" />
@@ -95,6 +102,7 @@ const menuGroups = [
         label: "Penjualan",
         items: [
             { label: "Transaksi", href: "/transactions", icon: "transaction" },
+            { label: "Pengeluaran", href: "/expenses", icon: "expense" },
             { label: "Laporan", href: "/reports", icon: "report" },
         ],
     },

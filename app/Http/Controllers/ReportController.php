@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
+use App\Models\Expense;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -32,12 +33,16 @@ class ReportController extends Controller
             ? Carbon::parse($request->end_date)->endOfDay()
             : now()->endOfDay();
 
-        // Query transaksi yang sudah dibayar
+        /*
+        |--------------------------------------------------------------------------
+        | 1. DATA TRANSAKSI LUNAS
+        |--------------------------------------------------------------------------
+        */
+
         $transactions = Transaction::query()
             ->where('payment_status', 'paid')
             ->whereBetween('created_at', [$startDate, $endDate]);
 
-        // Ringkasan laporan
         $totalRevenue = (clone $transactions)->sum('total_price');
 
         $totalTransactions = (clone $transactions)->count();
@@ -46,7 +51,34 @@ class ReportController extends Controller
             ? $totalRevenue / $totalTransactions
             : 0;
 
-        // Grafik penjualan harian
+        /*
+        |--------------------------------------------------------------------------
+        | 2. TOTAL PENGELUARAN
+        |--------------------------------------------------------------------------
+        */
+
+        $expenses = Expense::query()
+            ->whereBetween('expense_date', [
+                $startDate->toDateString(),
+                $endDate->toDateString(),
+            ]);
+
+        $totalExpenses = (clone $expenses)->sum('amount');
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. KEUNTUNGAN BERSIH
+        |--------------------------------------------------------------------------
+        */
+
+        $netProfit = $totalRevenue - $totalExpenses;
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4. GRAFIK PENJUALAN HARIAN
+        |--------------------------------------------------------------------------
+        */
+
         $dailySalesQuery = (clone $transactions)
             ->selectRaw('DATE(created_at) as date')
             ->selectRaw('SUM(total_price) as total')
@@ -55,7 +87,6 @@ class ReportController extends Controller
             ->get()
             ->keyBy('date');
 
-        // Lengkapi tanggal yang tidak memiliki transaksi dengan nilai 0
         $dailySales = [];
 
         $period = CarbonPeriod::create(
@@ -75,13 +106,54 @@ class ReportController extends Controller
             ];
         }
 
-        // Grafik penjualan bulanan selama 6 bulan terakhir
+        /*
+        |--------------------------------------------------------------------------
+        | 5. GRAFIK PENGELUARAN HARIAN
+        |--------------------------------------------------------------------------
+        */
+
+        $dailyExpensesQuery = (clone $expenses)
+            ->selectRaw('expense_date as date')
+            ->selectRaw('SUM(amount) as total')
+            ->groupBy('expense_date')
+            ->orderBy('date')
+            ->get()
+            ->keyBy('date');
+
+        $dailyExpenses = [];
+
+        $expensePeriod = CarbonPeriod::create(
+            $startDate->copy()->startOfDay(),
+            $endDate->copy()->startOfDay()
+        );
+
+        foreach ($expensePeriod as $date) {
+            $formattedDate = $date->format('Y-m-d');
+
+            $dailyExpenses[] = [
+                'date' => $formattedDate,
+                'label' => $date->translatedFormat('d M'),
+                'total' => (float) (
+                    $dailyExpensesQuery[$formattedDate]->total ?? 0
+                ),
+            ];
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 6. GRAFIK PENJUALAN BULANAN 6 BULAN TERAKHIR
+        |--------------------------------------------------------------------------
+        */
+
         $monthlyStart = now()->subMonths(5)->startOfMonth();
         $monthlyEnd = now()->endOfMonth();
 
         $monthlySalesQuery = Transaction::query()
             ->where('payment_status', 'paid')
-            ->whereBetween('created_at', [$monthlyStart, $monthlyEnd])
+            ->whereBetween('created_at', [
+                $monthlyStart,
+                $monthlyEnd,
+            ])
             ->selectRaw('YEAR(created_at) as year')
             ->selectRaw('MONTH(created_at) as month')
             ->selectRaw('SUM(total_price) as total')
@@ -98,7 +170,35 @@ class ReportController extends Controller
                 );
             });
 
+        /*
+        |--------------------------------------------------------------------------
+        | 7. GRAFIK PENGELUARAN BULANAN
+        |--------------------------------------------------------------------------
+        */
+
+        $monthlyExpensesQuery = Expense::query()
+            ->whereBetween('expense_date', [
+                $monthlyStart->toDateString(),
+                $monthlyEnd->toDateString(),
+            ])
+            ->selectRaw('YEAR(expense_date) as year')
+            ->selectRaw('MONTH(expense_date) as month')
+            ->selectRaw('SUM(amount) as total')
+            ->groupBy(
+                DB::raw('YEAR(expense_date)'),
+                DB::raw('MONTH(expense_date)')
+            )
+            ->get()
+            ->keyBy(function ($item) {
+                return sprintf(
+                    '%04d-%02d',
+                    $item->year,
+                    $item->month
+                );
+            });
+
         $monthlySales = [];
+        $monthlyExpenses = [];
 
         for ($i = 0; $i < 6; $i++) {
             $date = $monthlyStart->copy()->addMonths($i);
@@ -111,9 +211,22 @@ class ReportController extends Controller
                     $monthlySalesQuery[$key]->total ?? 0
                 ),
             ];
+
+            $monthlyExpenses[] = [
+                'month' => $key,
+                'label' => $date->translatedFormat('M Y'),
+                'total' => (float) (
+                    $monthlyExpensesQuery[$key]->total ?? 0
+                ),
+            ];
         }
 
-        // 5 produk terlaris berdasarkan jumlah barang terjual
+        /*
+        |--------------------------------------------------------------------------
+        | 8. 5 PRODUK TERLARIS
+        |--------------------------------------------------------------------------
+        */
+
         $topProducts = TransactionDetail::query()
             ->join(
                 'transactions',
@@ -158,7 +271,12 @@ class ReportController extends Controller
                 ];
             });
 
-        // Transaksi terbaru dalam periode laporan
+        /*
+        |--------------------------------------------------------------------------
+        | 9. TRANSAKSI TERBARU
+        |--------------------------------------------------------------------------
+        */
+
         $recentTransactions = (clone $transactions)
             ->latest()
             ->limit(10)
@@ -172,7 +290,34 @@ class ReportController extends Controller
                 'created_at',
             ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | 10. PENGELUARAN TERBARU
+        |--------------------------------------------------------------------------
+        */
+
+        $recentExpenses = (clone $expenses)
+            ->latest('expense_date')
+            ->latest('id')
+            ->limit(10)
+            ->get([
+                'id',
+                'expense_number',
+                'category',
+                'description',
+                'amount',
+                'expense_date',
+                'payment_method',
+            ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | 11. KIRIM DATA KE INERTIA
+        |--------------------------------------------------------------------------
+        */
+
         return Inertia::render('Reports/Index', [
+
             'filters' => [
                 'start_date' => $startDate->format('Y-m-d'),
                 'end_date' => $endDate->format('Y-m-d'),
@@ -182,12 +327,28 @@ class ReportController extends Controller
                 'total_revenue' => (float) $totalRevenue,
                 'total_transactions' => $totalTransactions,
                 'average_transaction' => (float) $averageTransaction,
+
+                // Data keuangan baru
+                'total_expenses' => (float) $totalExpenses,
+                'net_profit' => (float) $netProfit,
             ],
 
+            // Grafik lama
             'dailySales' => $dailySales,
             'monthlySales' => $monthlySales,
+
+            // Grafik baru
+            'dailyExpenses' => $dailyExpenses,
+            'monthlyExpenses' => $monthlyExpenses,
+
+            // Produk terlaris
             'topProducts' => $topProducts,
+
+            // Riwayat transaksi
             'recentTransactions' => $recentTransactions,
+
+            // Riwayat pengeluaran
+            'recentExpenses' => $recentExpenses,
         ]);
     }
 }
