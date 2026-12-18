@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\Product;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -68,12 +70,9 @@ class TransactionController extends Controller
             $totalPrice = 0;
             $items = [];
 
-            // Gabungkan produk yang sama agar stok dihitung dengan benar.
             $groupedItems = collect($validated['items'])
                 ->groupBy('product_id')
-                ->map(function ($productItems) {
-                    return $productItems->sum('quantity');
-                });
+                ->map(fn ($productItems) => $productItems->sum('quantity'));
 
             foreach ($groupedItems as $productId => $quantity) {
                 $product = Product::whereKey($productId)
@@ -97,7 +96,6 @@ class TransactionController extends Controller
                 ];
             }
 
-            // Buat transaksi utama.
             $transaction = Transaction::create([
                 'invoice_number' => 'RAL-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4)),
                 'customer_name' => $validated['customer_name'],
@@ -109,7 +107,6 @@ class TransactionController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            // Simpan detail transaksi dan kurangi stok.
             foreach ($items as $item) {
                 $transaction->details()->create($item);
 
@@ -133,8 +130,20 @@ class TransactionController extends Controller
     {
         $transaction->load('details.product');
 
+        $setting = Setting::first();
+
         return Inertia::render('Transactions/Show', [
             'transaction' => $transaction,
+            'settings' => $setting ? [
+                'store_name' => $setting->store_name,
+                'description' => $setting->description,
+                'address' => $setting->address,
+                'phone' => $setting->phone,
+                'email' => $setting->email,
+                'logo_url' => $setting->logo
+                    ? Storage::url($setting->logo)
+                    : null,
+            ] : null,
         ]);
     }
 
@@ -148,8 +157,20 @@ class TransactionController extends Controller
     {
         $transaction->load('details.product');
 
+        $setting = Setting::first();
+
         return Inertia::render('Transactions/Invoice', [
             'transaction' => $transaction,
+            'settings' => $setting ? [
+                'store_name' => $setting->store_name,
+                'description' => $setting->description,
+                'address' => $setting->address,
+                'phone' => $setting->phone,
+                'email' => $setting->email,
+                'logo_url' => $setting->logo
+                    ? Storage::url($setting->logo)
+                    : null,
+            ] : null,
         ]);
     }
 
@@ -205,21 +226,18 @@ class TransactionController extends Controller
 
             $newStatus = $validated['order_status'];
 
-            // Transaksi yang sudah dibatalkan tidak dapat diubah.
             if ($transaction->order_status === 'cancelled') {
                 throw ValidationException::withMessages([
                     'order_status' => 'Transaksi yang sudah dibatalkan tidak dapat diubah.',
                 ]);
             }
 
-            // Transaksi yang sudah selesai tidak dapat diubah.
             if ($transaction->order_status === 'completed') {
                 throw ValidationException::withMessages([
                     'order_status' => 'Transaksi yang sudah selesai tidak dapat diubah.',
                 ]);
             }
 
-            // Pesanan hanya dapat diselesaikan jika sudah lunas.
             if (
                 $newStatus === 'completed' &&
                 $transaction->payment_status !== 'paid'
@@ -229,7 +247,6 @@ class TransactionController extends Controller
                 ]);
             }
 
-            // Proses pembatalan transaksi.
             if ($newStatus === 'cancelled') {
                 if ($transaction->payment_status === 'paid') {
                     throw ValidationException::withMessages([
@@ -239,7 +256,6 @@ class TransactionController extends Controller
 
                 $transaction->load('details');
 
-                // Kembalikan stok produk.
                 foreach ($transaction->details as $detail) {
                     $product = Product::whereKey($detail->product_id)
                         ->lockForUpdate()
@@ -256,7 +272,6 @@ class TransactionController extends Controller
                 return;
             }
 
-            // Simpan status pesanan baru.
             $transaction->update([
                 'order_status' => $newStatus,
             ]);

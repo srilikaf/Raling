@@ -56,6 +56,12 @@ const Icon = ({ name, size = 20 }) => {
                 <path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3v18M17 3c-3 3-3 8 0 10" />
             </>
         ),
+        settings: (
+            <>
+                <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
+                <path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2.9Z" />
+            </>
+        ),
     };
 
     return (
@@ -99,6 +105,12 @@ const menuGroups = [
             { label: "Produk", href: "/products", icon: "product" },
         ],
     },
+    {
+        label: "Konfigurasi",
+        items: [
+            { label: "Pengaturan Toko", href: "/settings", icon: "settings" },
+        ],
+    },
 ];
 
 const NavItem = ({ href, icon, children, active, onClick }) => (
@@ -132,7 +144,6 @@ export default function AdminLayout({ title, subtitle, children }) {
     }).format(new Date());
 
     const isActive = (href) => {
-        // buang query string (?page=2, ?search=...) sebelum membandingkan
         const path = url.split("?")[0];
 
         if (href === "/dashboard") return path === href;
@@ -162,9 +173,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                 </div>
             </div>
 
-            {/* MENU PER GRUP
-                Jika layar sangat pendek, area ini bisa di-scroll dengan
-                scrollbar tipis berwarna gelap (bukan scrollbar putih bawaan). */}
+            {/* MENU PER GRUP */}
             <div
                 className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5
                     [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]

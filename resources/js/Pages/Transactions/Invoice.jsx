@@ -68,7 +68,7 @@ function Label({ children }) {
     );
 }
 
-export default function Invoice({ transaction }) {
+export default function Invoice({ transaction, settings }) {
     const formatRupiah = (value) =>
         new Intl.NumberFormat("id-ID", {
             style: "currency",
@@ -201,27 +201,39 @@ export default function Invoice({ transaction }) {
                         <div className="relative flex flex-col gap-7 sm:flex-row sm:justify-between print:gap-5">
                             <div>
                                 <div className="flex items-center gap-4">
-                                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#842630]">
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/70">
-                                            <span className="font-serif text-xl text-white">
-                                                日
-                                            </span>
+                                    {settings?.logo_url ? (
+                                        <img
+                                            src={settings.logo_url}
+                                            alt={
+                                                settings.store_name ||
+                                                "Logo Toko"
+                                            }
+                                            className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-contain p-1"
+                                        />
+                                    ) : (
+                                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#842630]">
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/70">
+                                                <span className="font-serif text-xl text-white">
+                                                    日
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
 
                                     <div>
                                         <h1 className="text-3xl font-black tracking-[0.12em] text-[#842630] md:text-4xl">
-                                            RALING
+                                            {settings?.store_name || "RALING"}
                                         </h1>
-                                        <p className="mt-1 text-[10px] font-bold tracking-[0.35em] text-gray-400">
+
+                                        <p className="mt-1 text-[10px] font-bold tracking-[0.25em] text-gray-400">
                                             RAMEN KELILING
                                         </p>
                                     </div>
                                 </div>
 
                                 <p className="mt-6 max-w-sm text-sm text-gray-500 print:mt-3">
-                                    Terima kasih telah menjadi bagian dari
-                                    perjalanan rasa RALING.
+                                    {settings?.description ||
+                                        "Terima kasih telah menjadi bagian dari perjalanan rasa RALING."}
                                 </p>
                             </div>
 
@@ -241,6 +253,16 @@ export default function Invoice({ transaction }) {
                                     {formatDate(transaction.created_at)}
                                 </p>
                             </div>
+                        </div>
+
+                        <div className="mt-4 space-y-1 text-xs text-gray-500">
+                            {settings?.address && <p>{settings.address}</p>}
+
+                            {settings?.phone && (
+                                <p>WhatsApp: {settings.phone}</p>
+                            )}
+
+                            {settings?.email && <p>Email: {settings.email}</p>}
                         </div>
                     </header>
 
@@ -462,10 +484,10 @@ export default function Invoice({ transaction }) {
                             <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
                                 <div className="text-center sm:text-left">
                                     <p className="text-lg font-black tracking-[0.2em] text-[#842630]">
-                                        RALING
+                                        {settings?.store_name || "RALING"}
                                     </p>
                                     <p className="mt-1 text-[9px] tracking-[0.3em] text-gray-400">
-                                        RAMEN KELILING
+                                        {settings?.description || "RAMEN KELILING"}
                                     </p>
                                 </div>
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SettingController;
 
 /*
 |--------------------------------------------------------------------------
@@ -89,3 +90,11 @@ Route::get('/transactions/{transaction}/invoice', [
 
 Route::get('/reports', [ReportController::class, 'index'])
     ->name('reports.index');
+
+    
+// Pengaturan Toko
+Route::get('/settings', [SettingController::class, 'index'])
+    ->name('settings.index');
+
+Route::put('/settings', [SettingController::class, 'update'])
+    ->name('settings.update');
