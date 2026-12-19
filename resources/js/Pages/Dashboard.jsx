@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Link } from "@inertiajs/react";
 import AdminLayout from "@/Layouts/AdminLayout";
@@ -347,6 +346,110 @@ export default function Dashboard({
                 </div>
             </section>
 
+            {/* CUSTOMER AND MONTHLY STATISTICS */}
+            <section>
+                <div className="mb-4">
+                    <h3 className="text-base font-bold text-gray-900">
+                        Statistik Pelanggan & Transaksi
+                    </h3>
+                    <p className="mt-1 text-xs text-gray-500">
+                        Ringkasan pelanggan dan performa transaksi bulan ini.
+                    </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {/* TOTAL PELANGGAN */}
+                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-gray-500">
+                                Total Pelanggan
+                            </span>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                                <Icon name="category" size={20} />
+                            </div>
+                        </div>
+
+                        <div className="mt-5 text-2xl font-bold text-gray-900">
+                            {formatNumber(stats.totalCustomers)}
+                        </div>
+
+                        <p className="mt-2 text-[11px] text-gray-400">
+                            Pelanggan terdaftar
+                        </p>
+                    </div>
+
+                    {/* PELANGGAN BARU */}
+                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-gray-500">
+                                Pelanggan Baru
+                            </span>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
+                                <Icon name="plus" size={20} />
+                            </div>
+                        </div>
+
+                        <div className="mt-5 text-2xl font-bold text-gray-900">
+                            {formatNumber(stats.newCustomersThisMonth)}
+                        </div>
+
+                        <p className="mt-2 text-[11px] text-gray-400">
+                            Terdaftar bulan ini
+                        </p>
+                    </div>
+
+                    {/* TRANSAKSI BULAN INI */}
+                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-gray-500">
+                                Transaksi Bulan Ini
+                            </span>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                                <Icon name="receipt" size={20} />
+                            </div>
+                        </div>
+
+                        <div className="mt-5 text-2xl font-bold text-gray-900">
+                            {formatNumber(stats.transactionsThisMonth)}
+                        </div>
+
+                        <p className="mt-2 text-[11px] text-gray-400">
+                            Seluruh transaksi masuk
+                        </p>
+                    </div>
+
+                    {/* RATA-RATA TRANSAKSI */}
+                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-gray-500">
+                                Rata-rata Transaksi
+                            </span>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <Icon name="money" size={20} />
+                            </div>
+                        </div>
+
+                        <div className="mt-5 break-words text-xl font-bold text-gray-900">
+                            {formatRupiah(stats.averageTransactionThisMonth)}
+                        </div>
+
+                        <p className="mt-2 text-[11px] text-gray-400">
+                            Rata-rata transaksi lunas bulan ini
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-4 flex justify-end">
+                    <Link
+                        href="/customers"
+                        className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-xs font-bold text-[#842630] transition hover:border-[#842630] hover:bg-red-50"
+                    >
+                        Kelola Pelanggan
+                        <Icon name="arrow" size={15} />
+                    </Link>
+                </div>
+            </section>
+
             {/* DAILY SALES CHART */}
             <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -460,8 +563,7 @@ export default function Dashboard({
                         <div className="mt-8 overflow-x-auto pb-3">
                             <div className="flex h-64 min-w-[650px] items-end justify-between gap-2 border-b border-gray-100 px-2">
                                 {salesLast12Months.map((month) => {
-                                    const revenue =
-                                        Number(month.revenue) || 0;
+                                    const revenue = Number(month.revenue) || 0;
 
                                     const height =
                                         revenue > 0
@@ -508,12 +610,8 @@ export default function Dashboard({
                             <table className="w-full min-w-[500px] text-left">
                                 <thead>
                                     <tr className="border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        <th className="px-4 py-3">
-                                            Bulan
-                                        </th>
-                                        <th className="px-4 py-3">
-                                            Omzet
-                                        </th>
+                                        <th className="px-4 py-3">Bulan</th>
+                                        <th className="px-4 py-3">Omzet</th>
                                         <th className="px-4 py-3 text-right">
                                             Transaksi
                                         </th>
@@ -554,7 +652,8 @@ export default function Dashboard({
                 <div className="mt-5 flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#842630]" />
                     <span className="text-[10px] text-gray-500">
-                        Omzet dihitung dari transaksi lunas dan tidak dibatalkan.
+                        Omzet dihitung dari transaksi lunas dan tidak
+                        dibatalkan.
                     </span>
                 </div>
             </section>

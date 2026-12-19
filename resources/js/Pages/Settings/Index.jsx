@@ -3,18 +3,6 @@ import { Head, Link, useForm, usePage } from "@inertiajs/react";
 import AdminLayout from "@/Layouts/AdminLayout";
 
 const Icon = ({ name, size = 20, className = "" }) => {
-    const common = {
-        width: size,
-        height: size,
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        strokeWidth: 1.8,
-        strokeLinecap: "round",
-        strokeLinejoin: "round",
-        className,
-    };
-
     const icons = {
         store: (
             <>
@@ -32,9 +20,7 @@ const Icon = ({ name, size = 20, className = "" }) => {
             </>
         ),
         phone: (
-            <>
-                <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.9L7.1 10.5a16 16 0 0 0 6 6l1.9-1.9a2 2 0 0 1 1.9-.6l3 .5a2 2 0 0 1 2.1 2.4z" />
-            </>
+            <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.9L7.1 10.5a16 16 0 0 0 6 6l1.9-1.9a2 2 0 0 1 1.9-.6l3 .5a2 2 0 0 1 2.1 2.4z" />
         ),
         mail: (
             <>
@@ -56,8 +42,7 @@ const Icon = ({ name, size = 20, className = "" }) => {
                 <path d="M12 3v12" />
             </>
         ),
-        check: <path d="m5 12 4 4L19 6" />,
-        arrow: <path d="m9 18 6-6-6-6" />,
+        check: <path d="m5 12 5 5 9-10" />,
         info: (
             <>
                 <circle cx="12" cy="12" r="10" />
@@ -67,16 +52,43 @@ const Icon = ({ name, size = 20, className = "" }) => {
         ),
         trash: (
             <>
-                <path d="M3 6h18" />
-                <path d="M8 6V4h8v2" />
-                <path d="m19 6-1 14H6L5 6" />
-                <path d="M10 11v5M14 11v5" />
+                <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6" />
+                <path d="M10 11v5m4-5v5" />
             </>
         ),
     };
 
-    return <svg {...common}>{icons[name]}</svg>;
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`shrink-0 ${className}`}
+        >
+            {icons[name]}
+        </svg>
+    );
 };
+
+const SectionCard = ({ icon, title, subtitle, children }) => (
+    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+        <div className="flex items-center gap-4 border-b border-gray-100 px-6 py-5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
+                <Icon name={icon} size={22} />
+            </div>
+            <div>
+                <h2 className="font-bold text-[#19191C]">{title}</h2>
+                <p className="mt-0.5 text-xs text-gray-400">{subtitle}</p>
+            </div>
+        </div>
+        {children}
+    </section>
+);
 
 const InputField = ({
     label,
@@ -91,7 +103,9 @@ const InputField = ({
 }) => {
     const inputClass = `w-full rounded-xl border ${
         error ? "border-red-400" : "border-gray-200"
-    } bg-white px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10`;
+    } bg-white py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10 ${
+        icon ? "pl-12 pr-4" : "px-4"
+    }`;
 
     return (
         <div>
@@ -104,9 +118,13 @@ const InputField = ({
 
             <div className="relative">
                 {icon && (
-                    <div className="pointer-events-none absolute left-4 top-3.5 text-gray-400">
-                        <Icon name={icon} size={17} />
-                    </div>
+                    <Icon
+                        name={icon}
+                        size={17}
+                        className={`pointer-events-none absolute left-4 text-gray-400 ${
+                            rows ? "top-3.5" : "top-1/2 -translate-y-1/2"
+                        }`}
+                    />
                 )}
 
                 {rows ? (
@@ -117,7 +135,7 @@ const InputField = ({
                         value={value ?? ""}
                         onChange={onChange}
                         placeholder={placeholder}
-                        className={`${inputClass} ${icon ? "pl-11" : ""}`}
+                        className={`${inputClass} resize-none`}
                     />
                 ) : (
                     <input
@@ -127,16 +145,12 @@ const InputField = ({
                         value={value ?? ""}
                         onChange={onChange}
                         placeholder={placeholder}
-                        className={`${inputClass} ${icon ? "pl-11" : ""}`}
+                        className={inputClass}
                     />
                 )}
             </div>
 
-            {error && (
-                <p className="mt-1.5 text-xs font-medium text-red-500">
-                    {error}
-                </p>
-            )}
+            {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>
     );
 };
@@ -144,7 +158,7 @@ const InputField = ({
 export default function Index({ setting }) {
     const { flash = {} } = usePage().props;
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors } = useForm({
         _method: "put",
         store_name: setting?.store_name || "RALING",
         description: setting?.description || "",
@@ -154,10 +168,9 @@ export default function Index({ setting }) {
         logo: null,
     });
 
-    const [preview, setPreview] = useState(
-        setting?.logo ? `/storage/${setting.logo}` : null,
-    );
+    const savedLogo = setting?.logo ? `/storage/${setting.logo}` : null;
 
+    const [preview, setPreview] = useState(savedLogo);
     const [fileName, setFileName] = useState("");
 
     useEffect(() => {
@@ -198,7 +211,7 @@ export default function Index({ setting }) {
     const removeLogo = () => {
         setData("logo", null);
         setFileName("");
-        setPreview(setting?.logo ? `/storage/${setting.logo}` : null);
+        setPreview(savedLogo);
 
         const input = document.getElementById("logo");
         if (input) input.value = "";
@@ -220,74 +233,41 @@ export default function Index({ setting }) {
         >
             <Head title="Pengaturan Toko - RALING" />
 
-            <div className="space-y-7">
+            <div className="space-y-6 pb-10">
                 {/* Breadcrumb */}
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex items-center gap-2 text-xs text-gray-400">
                     <Link
-                        href="/dashboard"
-                        className="text-gray-400 transition hover:text-[#842630]"
+                        href={route("dashboard")}
+                        className="transition hover:text-[#842630]"
                     >
-                        Workspace
+                        Dashboard
                     </Link>
-
-                    <Icon name="arrow" size={14} />
-
+                    <span>/</span>
                     <span className="font-semibold text-[#842630]">
                         Pengaturan Toko
                     </span>
                 </div>
 
-                {/* Page Header */}
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-bold text-gray-900">
-                                Pengaturan Toko
-                            </h1>
-                            <span className="rounded-full bg-[#842630]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#842630]">
-                                Settings
-                            </span>
-                        </div>
-
-                        <p className="mt-1.5 text-sm text-gray-500">
-                            Atur informasi bisnis yang akan ditampilkan pada
-                            invoice dan halaman lainnya.
-                        </p>
-                    </div>
-                </div>
-
-                {/* Success Message */}
+                {/* Flash */}
                 {flash.success && (
-                    <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100">
-                            <Icon name="check" size={17} />
-                        </div>
-                        <p className="font-medium">{flash.success}</p>
+                    <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-700">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100">
+                            <Icon name="check" size={15} />
+                        </span>
+                        {flash.success}
                     </div>
                 )}
 
                 <form onSubmit={submit} className="space-y-6">
                     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-                        {/* Main Form */}
+                        {/* Form utama */}
                         <div className="space-y-6 xl:col-span-2">
-                            {/* Store Identity */}
-                            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-5 sm:px-6">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
-                                        <Icon name="store" size={20} />
-                                    </div>
-
-                                    <div>
-                                        <h2 className="font-bold text-gray-800">
-                                            Identitas Toko
-                                        </h2>
-                                        <p className="mt-0.5 text-xs text-gray-400">
-                                            Informasi utama bisnis RALING.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-5 p-5 sm:p-6">
+                            <SectionCard
+                                icon="store"
+                                title="Identitas Toko"
+                                subtitle="Informasi utama bisnis RALING."
+                            >
+                                <div className="space-y-5 p-6">
                                     <InputField
                                         label="Nama Toko"
                                         name="store_name"
@@ -308,27 +288,14 @@ export default function Index({ setting }) {
                                         rows={4}
                                     />
                                 </div>
-                            </div>
+                            </SectionCard>
 
-                            {/* Contact Information */}
-                            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-5 sm:px-6">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
-                                        <Icon name="map" size={20} />
-                                    </div>
-
-                                    <div>
-                                        <h2 className="font-bold text-gray-800">
-                                            Informasi Kontak
-                                        </h2>
-                                        <p className="mt-0.5 text-xs text-gray-400">
-                                            Alamat dan informasi komunikasi
-                                            toko.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-5 p-5 sm:p-6">
+                            <SectionCard
+                                icon="map"
+                                title="Informasi Kontak"
+                                subtitle="Alamat dan informasi komunikasi toko."
+                            >
+                                <div className="space-y-5 p-6">
                                     <InputField
                                         label="Alamat Toko"
                                         name="address"
@@ -363,38 +330,25 @@ export default function Index({ setting }) {
                                         />
                                     </div>
                                 </div>
-                            </div>
+                            </SectionCard>
                         </div>
 
-                        {/* Logo Sidebar */}
+                        {/* Sisi kanan: logo + preview */}
                         <div className="space-y-6">
-                            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-5">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
-                                        <Icon name="image" size={20} />
-                                    </div>
-
-                                    <div>
-                                        <h2 className="font-bold text-gray-800">
-                                            Logo Toko
-                                        </h2>
-                                        <p className="mt-0.5 text-xs text-gray-400">
-                                            Identitas visual RALING.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="p-5">
-                                    <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-5">
+                            <SectionCard
+                                icon="image"
+                                title="Logo Toko"
+                                subtitle="Identitas visual RALING."
+                            >
+                                <div className="p-6">
+                                    <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-[#FAFAFA] p-5">
                                         {preview ? (
-                                            <div className="relative">
-                                                <div className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-                                                    <img
-                                                        src={preview}
-                                                        alt="Preview logo toko"
-                                                        className="h-full w-full object-contain"
-                                                    />
-                                                </div>
+                                            <div className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-2xl border border-gray-100 bg-white p-3 shadow-sm">
+                                                <img
+                                                    src={preview}
+                                                    alt="Preview logo toko"
+                                                    className="h-full w-full object-contain"
+                                                />
                                             </div>
                                         ) : (
                                             <div className="flex h-32 w-32 flex-col items-center justify-center rounded-2xl bg-[#842630]/10 text-[#842630]">
@@ -410,7 +364,6 @@ export default function Index({ setting }) {
                                                 ? "Logo Toko"
                                                 : "Belum Ada Logo"}
                                         </p>
-
                                         <p className="mt-1 text-center text-xs text-gray-400">
                                             Format JPG, PNG, atau WEBP
                                         </p>
@@ -433,7 +386,7 @@ export default function Index({ setting }) {
                                     />
 
                                     {fileName && (
-                                        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2">
+                                        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FAFAFA] px-3 py-2">
                                             <p className="truncate text-xs text-gray-600">
                                                 {fileName}
                                             </p>
@@ -441,39 +394,39 @@ export default function Index({ setting }) {
                                             <button
                                                 type="button"
                                                 onClick={removeLogo}
-                                                className="shrink-0 text-red-500 hover:text-red-700"
                                                 title="Batalkan logo baru"
+                                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-500 transition hover:bg-red-100"
                                             >
-                                                <Icon name="trash" size={16} />
+                                                <Icon name="trash" size={15} />
                                             </button>
                                         </div>
                                     )}
 
                                     {errors.logo && (
-                                        <p className="mt-2 text-xs text-red-500">
+                                        <p className="mt-2 text-xs text-red-600">
                                             {errors.logo}
                                         </p>
                                     )}
 
-                                    <div className="mt-4 flex gap-2 rounded-xl bg-blue-50 p-3 text-blue-700">
+                                    <div className="mt-4 flex gap-2 rounded-xl border border-[#842630]/10 bg-[#842630]/[0.04] p-3 text-[#842630]">
                                         <Icon
                                             name="info"
-                                            size={17}
-                                            className="mt-0.5 shrink-0"
+                                            size={16}
+                                            className="mt-0.5"
                                         />
-                                        <p className="text-xs leading-relaxed">
+                                        <p className="text-xs leading-relaxed text-gray-500">
                                             Ukuran maksimal logo adalah 2 MB.
                                             Gunakan gambar dengan latar
                                             transparan agar tampil lebih rapi.
                                         </p>
                                     </div>
                                 </div>
-                            </div>
+                            </SectionCard>
 
-                            {/* Store Preview */}
-                            <div className="rounded-2xl bg-[#19191C] p-5 text-white shadow-sm">
+                            {/* Store preview */}
+                            <div className="rounded-2xl bg-[#19191C] p-6 text-white shadow-sm">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white">
+                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
                                         {preview ? (
                                             <img
                                                 src={preview}
@@ -509,8 +462,8 @@ export default function Index({ setting }) {
                         </div>
                     </div>
 
-                    {/* Save Button */}
-                    <div className="flex flex-col-reverse justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:px-6">
+                    {/* Tombol simpan */}
+                    <div className="flex flex-col-reverse justify-between gap-4 rounded-2xl border border-gray-100 bg-white px-6 py-5 shadow-sm sm:flex-row sm:items-center">
                         <p className="text-xs text-gray-400">
                             Pastikan informasi toko sudah benar sebelum
                             menyimpan.
@@ -519,7 +472,7 @@ export default function Index({ setting }) {
                         <button
                             type="submit"
                             disabled={processing}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27] disabled:cursor-not-allowed disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {processing ? (
                                 <>
@@ -528,7 +481,7 @@ export default function Index({ setting }) {
                                 </>
                             ) : (
                                 <>
-                                    <Icon name="check" size={18} />
+                                    <Icon name="check" size={17} />
                                     Simpan Pengaturan
                                 </>
                             )}

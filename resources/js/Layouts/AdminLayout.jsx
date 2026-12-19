@@ -172,21 +172,29 @@ export default function AdminLayout({ title, subtitle, children }) {
     const sidebar = (
         <div className="flex h-full flex-col bg-[#19191C] text-white">
             {/* LOGO */}
-            <div className="shrink-0 border-b border-white/10 px-6 py-6">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#842630] text-white">
-                        <Icon name="utensils" size={23} />
+            <div className="shrink-0 border-b border-white/10 px-5 py-5">
+                <Link
+                    href="/dashboard"
+                    aria-label="RALING - Ramen Keliling"
+                    className="flex items-center gap-3.5"
+                >
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-lg shadow-black/20">
+                        <img
+                            src="/images/logo-raling.png"
+                            alt="Logo RALING"
+                            className="h-full w-full object-contain"
+                        />
                     </div>
 
-                    <div>
-                        <h1 className="text-xl font-black tracking-[0.15em]">
+                    <div className="min-w-0">
+                        <h1 className="text-xl font-black leading-none tracking-[0.14em] text-white">
                             RALING
                         </h1>
-                        <p className="mt-0.5 text-[10px] tracking-[0.22em] text-gray-400">
-                            RAMEN KELILING
+                        <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
+                            Ramen Keliling
                         </p>
                     </div>
-                </div>
+                </Link>
             </div>
 
             {/* MENU PER GRUP */}

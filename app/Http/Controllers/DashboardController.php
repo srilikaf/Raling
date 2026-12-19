@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Transaction;
+use App\Models\Customer;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +17,9 @@ class DashboardController extends Controller
     {
         $today = Carbon::today();
         $startOfMonth = Carbon::now()->startOfMonth();
+        $endOfMonth = Carbon::now()->endOfMonth();
 
-        // Transaksi yang pembayarannya sudah diterima
+        // Transaksi lunas dan tidak dibatalkan
         $paidTransactions = Transaction::query()
             ->where('payment_status', 'paid')
             ->where('order_status', '!=', 'cancelled');
@@ -29,7 +31,10 @@ class DashboardController extends Controller
 
         // Omzet bulan ini
         $revenueThisMonth = (clone $paidTransactions)
-            ->where('created_at', '>=', $startOfMonth)
+            ->whereBetween('created_at', [
+                $startOfMonth,
+                $endOfMonth,
+            ])
             ->sum('total_price');
 
         // Jumlah transaksi hari ini
@@ -38,16 +43,43 @@ class DashboardController extends Controller
             $today
         )->count();
 
-        // Jumlah seluruh transaksi
+        // Seluruh transaksi
         $totalTransactions = Transaction::count();
 
-        // Pesanan yang belum selesai
+        // Jumlah seluruh transaksi bulan ini
+        $transactionsThisMonth = Transaction::whereBetween(
+            'created_at',
+            [$startOfMonth, $endOfMonth]
+        )->count();
+
+        // Transaksi lunas bulan ini
+        $paidTransactionsThisMonth = (clone $paidTransactions)
+            ->whereBetween('created_at', [
+                $startOfMonth,
+                $endOfMonth,
+            ])
+            ->count();
+
+        // Rata-rata nilai transaksi lunas bulan ini
+        $averageTransactionThisMonth = $paidTransactionsThisMonth > 0
+            ? $revenueThisMonth / $paidTransactionsThisMonth
+            : 0;
+
+        // Pesanan belum selesai
         $unfinishedOrders = Transaction::whereIn(
             'order_status',
             ['pending', 'processing']
         )->count();
 
-        // Grafik penjualan tujuh hari terakhir
+        // Statistik pelanggan
+        $totalCustomers = Customer::count();
+
+        $newCustomersThisMonth = Customer::whereBetween(
+            'created_at',
+            [$startOfMonth, $endOfMonth]
+        )->count();
+
+        // Grafik penjualan 7 hari terakhir
         $salesLast7Days = [];
 
         $period = CarbonPeriod::create(
@@ -80,7 +112,6 @@ class DashboardController extends Controller
             $startDate = $month->copy()->startOfMonth();
             $endDate = $month->copy()->endOfMonth();
 
-            // Omzet bulan tersebut
             $monthlyRevenue = (clone $paidTransactions)
                 ->whereBetween('created_at', [
                     $startDate,
@@ -88,7 +119,6 @@ class DashboardController extends Controller
                 ])
                 ->sum('total_price');
 
-            // Jumlah transaksi lunas bulan tersebut
             $monthlyTransactions = (clone $paidTransactions)
                 ->whereBetween('created_at', [
                     $startDate,
@@ -104,7 +134,7 @@ class DashboardController extends Controller
             ];
         }
 
-        // Produk terlaris berdasarkan jumlah yang terjual
+        // Produk terlaris
         $topProducts = DB::table('transaction_details')
             ->join(
                 'transactions',
@@ -123,7 +153,9 @@ class DashboardController extends Controller
             ->select(
                 'products.id',
                 'products.name',
-                DB::raw('SUM(transaction_details.quantity) as total_sold')
+                DB::raw(
+                    'SUM(transaction_details.quantity) as total_sold'
+                )
             )
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('total_sold')
@@ -132,6 +164,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'stats' => [
+                // Inventaris
                 'totalCategories' => Category::count(),
                 'totalProducts' => Product::count(),
                 'totalStock' => Product::sum('stock'),
@@ -140,11 +173,21 @@ class DashboardController extends Controller
                     true
                 )->count(),
 
+                // Penjualan
                 'revenueToday' => (float) $revenueToday,
                 'revenueThisMonth' => (float) $revenueThisMonth,
                 'transactionsToday' => $transactionsToday,
                 'totalTransactions' => $totalTransactions,
                 'unfinishedOrders' => $unfinishedOrders,
+
+                // Statistik bulanan
+                'transactionsThisMonth' => $transactionsThisMonth,
+                'paidTransactionsThisMonth' => $paidTransactionsThisMonth,
+                'averageTransactionThisMonth' => (float) $averageTransactionThisMonth,
+
+                // Pelanggan
+                'totalCustomers' => $totalCustomers,
+                'newCustomersThisMonth' => $newCustomersThisMonth,
             ],
 
             'latestProducts' => Product::with('category')
@@ -162,7 +205,10 @@ class DashboardController extends Controller
 
             'topProducts' => $topProducts,
 
-            'latestTransactions' => Transaction::with('details.product')
+            'latestTransactions' => Transaction::with([
+                'details.product',
+                'customer',
+            ])
                 ->latest()
                 ->take(5)
                 ->get(),

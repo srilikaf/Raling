@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import AdminLayout from "@/Layouts/AdminLayout";
-
-/*
-|--------------------------------------------------------------------------
-| ICON COMPONENT
-|--------------------------------------------------------------------------
-*/
 
 const Icon = ({ name, size = 20, className = "" }) => {
     const paths = {
@@ -45,25 +40,14 @@ const Icon = ({ name, size = 20, className = "" }) => {
                 <path d="M9 3v15M15 6v15" />
             </>
         ),
-        edit: (
-            <>
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z" />
-            </>
-        ),
+        edit: <path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z" />,
         trash: (
             <>
                 <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6" />
-                <path d="M10 11v5M14 11v5" />
+                <path d="M10 11v5m4-5v5" />
             </>
         ),
         close: <path d="m18 6-12 12M6 6l12 12" />,
-        calendar: (
-            <>
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M16 3v4M8 3v4M3 10h18" />
-            </>
-        ),
         cart: (
             <>
                 <circle cx="9" cy="21" r="1" />
@@ -71,15 +55,7 @@ const Icon = ({ name, size = 20, className = "" }) => {
                 <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
             </>
         ),
-        arrow: <path d="m9 18 6-6-6-6" />,
-        chevron: <path d="m9 18 6-6-6-6" />,
-        check: <path d="m5 12 4 4L19 6" />,
-        info: (
-            <>
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 16v-4M12 8h.01" />
-            </>
-        ),
+        check: <path d="m5 12 5 5 9-10" />,
     };
 
     return (
@@ -94,155 +70,168 @@ const Icon = ({ name, size = 20, className = "" }) => {
             strokeLinejoin="round"
             className={`shrink-0 ${className}`}
         >
-            {paths[name] || paths.info}
+            {paths[name]}
         </svg>
     );
 };
 
-/*
-|--------------------------------------------------------------------------
-| FORMAT RUPIAH
-|--------------------------------------------------------------------------
-*/
+const formatNumber = (value) =>
+    new Intl.NumberFormat("id-ID").format(value || 0);
 
-const formatNumber = (value) => {
-    return new Intl.NumberFormat("id-ID").format(value || 0);
-};
-
-/*
-|--------------------------------------------------------------------------
-| INPUT COMPONENT
-|--------------------------------------------------------------------------
-*/
-
-const InputField = ({
-    label,
-    name,
-    value,
-    onChange,
-    error,
-    placeholder,
-    icon,
-    type = "text",
-    required = false,
-}) => (
-    <div>
-        <label className="mb-2 block text-xs font-bold text-gray-700">
-            {label}
-            {required && <span className="ml-1 text-red-500">*</span>}
-        </label>
-
-        <div className="relative">
-            {icon && (
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
-                    <Icon name={icon} size={17} />
-                </div>
-            )}
-
-            <input
-                type={type}
-                name={name}
-                value={value || ""}
-                onChange={onChange}
-                placeholder={placeholder}
-                className={`w-full rounded-xl border ${
-                    error ? "border-red-400" : "border-gray-200"
-                } bg-white py-3 ${
-                    icon ? "pl-11" : "pl-4"
-                } pr-4 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10`}
-            />
+const StatCard = ({ title, value, description, icon, tone }) => (
+    <div className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <div
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tone}`}
+        >
+            <Icon name={icon} size={22} />
         </div>
 
-        {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
+        <div className="min-w-0">
+            <p className="text-xs font-semibold text-gray-400">{title}</p>
+            <p className="mt-1 truncate text-xl font-extrabold text-[#19191C]">
+                {value}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-gray-400">
+                {description}
+            </p>
+        </div>
     </div>
 );
 
-/*
-|--------------------------------------------------------------------------
-| MODAL PELANGGAN
-|--------------------------------------------------------------------------
-*/
+const FieldError = ({ message }) =>
+    message ? <p className="mt-1.5 text-xs text-red-600">{message}</p> : null;
+
+const labelClass = "mb-2 block text-sm font-semibold text-gray-700";
+
+const thClass =
+    "px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-gray-500";
+
+const emptyForm = { name: "", phone: "", email: "", address: "", notes: "" };
+
+/* ------------------------------------------------------------------ */
+/* MODAL TAMBAH / EDIT PELANGGAN                                       */
+/* ------------------------------------------------------------------ */
 
 function CustomerModal({ show, onClose, customer = null }) {
     const isEdit = Boolean(customer);
 
-    const { data, setData, post, put, processing, errors, reset, clearErrors } =
-        useForm({
-            name: "",
-            phone: "",
-            email: "",
-            address: "",
-            notes: "",
-        });
+    const { data, setData, post, put, processing, errors, clearErrors } =
+        useForm(emptyForm);
+
+    const [rendered, setRendered] = useState(show);
+    const [entered, setEntered] = useState(false);
 
     useEffect(() => {
         if (show) {
-            setData({
-                name: customer?.name || "",
-                phone: customer?.phone || "",
-                email: customer?.email || "",
-                address: customer?.address || "",
-                notes: customer?.notes || "",
-            });
-
-            clearErrors();
+            setRendered(true);
+            const id = requestAnimationFrame(() => setEntered(true));
+            return () => cancelAnimationFrame(id);
         }
-    }, [show, customer]);
 
-    const closeModal = () => {
-        if (processing) return;
+        setEntered(false);
+        const timer = setTimeout(() => setRendered(false), 200);
+        return () => clearTimeout(timer);
+    }, [show]);
 
-        reset();
+    useEffect(() => {
+        if (!show) return;
+
         clearErrors();
+        setData(
+            customer
+                ? {
+                      name: customer.name || "",
+                      phone: customer.phone || "",
+                      email: customer.email || "",
+                      address: customer.address || "",
+                      notes: customer.notes || "",
+                  }
+                : emptyForm,
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [show, customer?.id]);
+
+    const handleClose = () => {
+        if (processing) return;
         onClose();
     };
+
+    useEffect(() => {
+        if (!show) return;
+
+        const onKey = (e) => e.key === "Escape" && handleClose();
+        document.addEventListener("keydown", onKey);
+        document.body.style.overflow = "hidden";
+
+        return () => {
+            document.removeEventListener("keydown", onKey);
+            document.body.style.overflow = "";
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [show, processing]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
 
+        const options = { preserveScroll: true, onSuccess: () => onClose() };
+
         if (isEdit) {
-            put(`/customers/${customer.id}`, {
-                onSuccess: () => {
-                    closeModal();
-                },
-            });
+            put(`/customers/${customer.id}`, options);
         } else {
-            post("/customers", {
-                onSuccess: () => {
-                    closeModal();
-                },
-            });
+            post("/customers", options);
         }
     };
 
-    if (!show) return null;
+    if (!rendered) return null;
 
-    return (
+    const inputClass = (field, extra = "") =>
+        `w-full rounded-xl border ${
+            errors[field] ? "border-red-400" : "border-gray-200"
+        } bg-white py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10 ${extra}`;
+
+    const leadingIcon = (name) => (
+        <Icon
+            name={name}
+            size={17}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+        />
+    );
+
+    return createPortal(
         <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4 py-6 backdrop-blur-sm"
-            onMouseDown={(e) => {
-                if (e.target === e.currentTarget) {
-                    closeModal();
-                }
-            }}
+            className={`fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#19191C]/60 p-4 backdrop-blur-sm transition-opacity duration-200 ${
+                entered ? "opacity-100" : "opacity-0"
+            }`}
+            onClick={handleClose}
         >
-            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="customer-modal-title"
+                onClick={(e) => e.stopPropagation()}
+                className={`my-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl transition-all duration-200 ${
+                    entered
+                        ? "translate-y-0 scale-100 opacity-100"
+                        : "translate-y-3 scale-95 opacity-0"
+                }`}
+            >
                 {/* HEADER */}
-
-                <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
-                            <Icon name={isEdit ? "edit" : "user"} size={21} />
+                <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-7 py-6">
+                    <div className="flex items-center gap-4">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#842630]/10 text-[#842630]">
+                            <Icon name={isEdit ? "edit" : "user"} size={24} />
                         </div>
 
                         <div>
-                            <h2 className="text-lg font-bold text-gray-900">
+                            <h2
+                                id="customer-modal-title"
+                                className="text-xl font-bold text-[#19191C]"
+                            >
                                 {isEdit ? "Edit Pelanggan" : "Tambah Pelanggan"}
                             </h2>
-
-                            <p className="mt-0.5 text-xs text-gray-500">
+                            <p className="mt-0.5 text-sm text-gray-500">
                                 {isEdit
-                                    ? "Perbarui informasi pelanggan."
+                                    ? `Perbarui informasi ${customer.name}.`
                                     : "Masukkan informasi pelanggan baru."}
                             </p>
                         </div>
@@ -250,98 +239,123 @@ function CustomerModal({ show, onClose, customer = null }) {
 
                     <button
                         type="button"
-                        onClick={closeModal}
-                        className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                        onClick={handleClose}
+                        aria-label="Tutup"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
                     >
                         <Icon name="close" size={20} />
                     </button>
                 </div>
 
-                {/* FORM */}
+                <form onSubmit={handleSubmit}>
+                    <div className="max-h-[calc(100vh-16rem)] space-y-5 overflow-y-auto px-7 py-6">
+                        <div>
+                            <label className={labelClass}>
+                                Nama Pelanggan{" "}
+                                <span className="text-red-500">*</span>
+                            </label>
+                            <div className="relative">
+                                {leadingIcon("user")}
+                                <input
+                                    type="text"
+                                    value={data.name}
+                                    onChange={(e) =>
+                                        setData("name", e.target.value)
+                                    }
+                                    placeholder="Masukkan nama pelanggan"
+                                    className={inputClass("name", "pl-12 pr-4")}
+                                    autoFocus
+                                />
+                            </div>
+                            <FieldError message={errors.name} />
+                        </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5 p-6">
-                    <InputField
-                        label="Nama Pelanggan"
-                        name="name"
-                        value={data.name}
-                        onChange={(e) => setData("name", e.target.value)}
-                        placeholder="Masukkan nama pelanggan"
-                        icon="user"
-                        error={errors.name}
-                        required
-                    />
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            <div>
+                                <label className={labelClass}>
+                                    Nomor Telepon
+                                </label>
+                                <div className="relative">
+                                    {leadingIcon("phone")}
+                                    <input
+                                        type="text"
+                                        value={data.phone}
+                                        onChange={(e) =>
+                                            setData("phone", e.target.value)
+                                        }
+                                        placeholder="08xxxxxxxxxx"
+                                        className={inputClass(
+                                            "phone",
+                                            "pl-12 pr-4",
+                                        )}
+                                    />
+                                </div>
+                                <FieldError message={errors.phone} />
+                            </div>
 
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <InputField
-                            label="Nomor Telepon"
-                            name="phone"
-                            value={data.phone}
-                            onChange={(e) => setData("phone", e.target.value)}
-                            placeholder="08xxxxxxxxxx"
-                            icon="phone"
-                            error={errors.phone}
-                        />
+                            <div>
+                                <label className={labelClass}>Email</label>
+                                <div className="relative">
+                                    {leadingIcon("mail")}
+                                    <input
+                                        type="email"
+                                        value={data.email}
+                                        onChange={(e) =>
+                                            setData("email", e.target.value)
+                                        }
+                                        placeholder="email@example.com"
+                                        className={inputClass(
+                                            "email",
+                                            "pl-12 pr-4",
+                                        )}
+                                    />
+                                </div>
+                                <FieldError message={errors.email} />
+                            </div>
+                        </div>
 
-                        <InputField
-                            label="Email"
-                            name="email"
-                            type="email"
-                            value={data.email}
-                            onChange={(e) => setData("email", e.target.value)}
-                            placeholder="email@example.com"
-                            icon="mail"
-                            error={errors.email}
-                        />
-                    </div>
+                        <div>
+                            <label className={labelClass}>Alamat</label>
+                            <textarea
+                                value={data.address}
+                                onChange={(e) =>
+                                    setData("address", e.target.value)
+                                }
+                                rows="3"
+                                placeholder="Masukkan alamat pelanggan"
+                                className={inputClass(
+                                    "address",
+                                    "resize-none px-4",
+                                )}
+                            />
+                            <FieldError message={errors.address} />
+                        </div>
 
-                    <div>
-                        <label className="mb-2 block text-xs font-bold text-gray-700">
-                            Alamat
-                        </label>
-
-                        <textarea
-                            value={data.address}
-                            onChange={(e) => setData("address", e.target.value)}
-                            rows="3"
-                            placeholder="Masukkan alamat pelanggan"
-                            className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10"
-                        />
-
-                        {errors.address && (
-                            <p className="mt-1.5 text-xs text-red-500">
-                                {errors.address}
-                            </p>
-                        )}
-                    </div>
-
-                    <div>
-                        <label className="mb-2 block text-xs font-bold text-gray-700">
-                            Catatan
-                        </label>
-
-                        <textarea
-                            value={data.notes}
-                            onChange={(e) => setData("notes", e.target.value)}
-                            rows="2"
-                            placeholder="Catatan tambahan (opsional)"
-                            className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10"
-                        />
-
-                        {errors.notes && (
-                            <p className="mt-1.5 text-xs text-red-500">
-                                {errors.notes}
-                            </p>
-                        )}
+                        <div>
+                            <label className={labelClass}>Catatan</label>
+                            <textarea
+                                value={data.notes}
+                                onChange={(e) =>
+                                    setData("notes", e.target.value)
+                                }
+                                rows="2"
+                                placeholder="Catatan tambahan (opsional)"
+                                className={inputClass(
+                                    "notes",
+                                    "resize-none px-4",
+                                )}
+                            />
+                            <FieldError message={errors.notes} />
+                        </div>
                     </div>
 
                     {/* FOOTER */}
-
-                    <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+                    <div className="mx-7 flex flex-col-reverse justify-end gap-3 border-t border-gray-100 py-5 sm:flex-row">
                         <button
                             type="button"
-                            onClick={closeModal}
+                            onClick={handleClose}
                             disabled={processing}
-                            className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                            className="rounded-xl border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
                         >
                             Batal
                         </button>
@@ -349,51 +363,41 @@ function CustomerModal({ show, onClose, customer = null }) {
                         <button
                             type="submit"
                             disabled={processing}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6e1e27] disabled:cursor-not-allowed disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {processing ? (
-                                <>
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                                    Menyimpan...
-                                </>
-                            ) : (
-                                <>
-                                    <Icon name="check" size={17} />
-                                    {isEdit
-                                        ? "Simpan Perubahan"
-                                        : "Simpan Pelanggan"}
-                                </>
-                            )}
+                            <Icon name="check" size={17} />
+                            {processing
+                                ? "Menyimpan..."
+                                : isEdit
+                                  ? "Simpan Perubahan"
+                                  : "Simpan Pelanggan"}
                         </button>
                     </div>
                 </form>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 
-/*
-|--------------------------------------------------------------------------
-| HALAMAN MANAJEMEN PELANGGAN
-|--------------------------------------------------------------------------
-*/
+/* ------------------------------------------------------------------ */
+/* HALAMAN PELANGGAN                                                   */
+/* ------------------------------------------------------------------ */
 
 export default function Index({ customers, filters = {}, stats = {} }) {
     const { flash } = usePage().props;
 
     const [search, setSearch] = useState(filters.search || "");
-    const [showModal, setShowModal] = useState(false);
-    const [selectedCustomer, setSelectedCustomer] = useState(null);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Pencarian
-    |--------------------------------------------------------------------------
-    */
+    const [modal, setModal] = useState({ open: false, customer: null });
 
     useEffect(() => {
         setSearch(filters.search || "");
     }, [filters.search]);
+
+    const openCreate = () => setModal({ open: true, customer: null });
+    const openEdit = (customer) => setModal({ open: true, customer });
+    const closeModal = () =>
+        setModal((current) => ({ ...current, open: false }));
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -401,11 +405,7 @@ export default function Index({ customers, filters = {}, stats = {} }) {
         router.get(
             "/customers",
             { search },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 
@@ -415,57 +415,20 @@ export default function Index({ customers, filters = {}, stats = {} }) {
         router.get(
             "/customers",
             {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-            },
+            { preserveState: true, preserveScroll: true },
         );
     };
-
-    /*
-    |--------------------------------------------------------------------------
-    | Modal Tambah dan Edit
-    |--------------------------------------------------------------------------
-    */
-
-    const openCreateModal = () => {
-        setSelectedCustomer(null);
-        setShowModal(true);
-    };
-
-    const openEditModal = (customer) => {
-        setSelectedCustomer(customer);
-        setShowModal(true);
-    };
-
-    const closeModal = () => {
-        setShowModal(false);
-        setSelectedCustomer(null);
-    };
-
-    /*
-    |--------------------------------------------------------------------------
-    | Hapus Pelanggan
-    |--------------------------------------------------------------------------
-    */
 
     const handleDelete = (customer) => {
-        const confirmed = window.confirm(
-            `Apakah kamu yakin ingin menghapus pelanggan "${customer.name}"?`,
-        );
+        if (
+            !window.confirm(
+                `Apakah kamu yakin ingin menghapus pelanggan "${customer.name}"?`,
+            )
+        )
+            return;
 
-        if (!confirmed) return;
-
-        router.delete(`/customers/${customer.id}`, {
-            preserveScroll: true,
-        });
+        router.delete(`/customers/${customer.id}`, { preserveScroll: true });
     };
-
-    /*
-    |--------------------------------------------------------------------------
-    | Data Pagination
-    |--------------------------------------------------------------------------
-    */
 
     const customerData = customers?.data || [];
     const paginationLinks = customers?.links || [];
@@ -477,182 +440,110 @@ export default function Index({ customers, filters = {}, stats = {} }) {
         >
             <Head title="Manajemen Pelanggan - RALING" />
 
-            <div className="space-y-7">
-                {/* BREADCRUMB */}
-
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <Link
-                        href="/dashboard"
-                        className="text-gray-400 transition hover:text-[#842630]"
-                    >
-                        Workspace
-                    </Link>
-
-                    <Icon name="arrow" size={14} />
-
-                    <span className="font-semibold text-[#842630]">
-                        Manajemen Pelanggan
-                    </span>
-                </div>
-
-                {/* HEADER */}
-
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-2xl font-bold text-gray-900">
-                                Manajemen Pelanggan
-                            </h1>
-
-                            <span className="rounded-full bg-[#842630]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#842630]">
-                                Customers
-                            </span>
-                        </div>
-
-                        <p className="mt-1.5 text-sm text-gray-500">
-                            Kelola informasi dan riwayat pelanggan RALING.
-                        </p>
+            <div className="space-y-6 pb-10">
+                {/* Breadcrumb + aksi */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2 text-xs text-gray-400">
+                        <Link
+                            href="/dashboard"
+                            className="transition hover:text-[#842630]"
+                        >
+                            Dashboard
+                        </Link>
+                        <span>/</span>
+                        <span className="font-semibold text-[#842630]">
+                            Pelanggan
+                        </span>
                     </div>
 
                     <button
                         type="button"
-                        onClick={openCreateModal}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6e1e27]"
+                        onClick={openCreate}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#842630] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27]"
                     >
-                        <Icon name="plus" size={18} />
+                        <Icon name="plus" size={16} />
                         Tambah Pelanggan
                     </button>
                 </div>
 
-                {/* FLASH SUCCESS */}
-
+                {/* Flash */}
                 {flash?.success && (
-                    <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100">
-                            <Icon name="check" size={17} />
-                        </div>
-
-                        <p className="font-medium">{flash.success}</p>
+                    <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-700">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100">
+                            <Icon name="check" size={15} />
+                        </span>
+                        {flash.success}
                     </div>
                 )}
 
-                {/* STATISTIK */}
-
+                {/* Ringkasan */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {/* TOTAL PELANGGAN */}
-
-                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500">
-                                    Total Pelanggan
-                                </p>
-
-                                <h3 className="mt-2 text-2xl font-black text-gray-900">
-                                    {formatNumber(stats.total_customers)}
-                                </h3>
-
-                                <p className="mt-1 text-[11px] text-gray-400">
-                                    Seluruh pelanggan terdaftar
-                                </p>
-                            </div>
-
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#842630]/10 text-[#842630]">
-                                <Icon name="users" size={23} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* PELANGGAN AKTIF */}
-
-                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500">
-                                    Pelanggan Aktif
-                                </p>
-
-                                <h3 className="mt-2 text-2xl font-black text-gray-900">
-                                    {formatNumber(stats.active_customers)}
-                                </h3>
-
-                                <p className="mt-1 text-[11px] text-gray-400">
-                                    Memiliki riwayat transaksi
-                                </p>
-                            </div>
-
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                                <Icon name="user" size={23} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* TOTAL TRANSAKSI */}
-
-                    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-semibold text-gray-500">
-                                    Total Transaksi Pelanggan
-                                </p>
-
-                                <h3 className="mt-2 text-2xl font-black text-gray-900">
-                                    {formatNumber(stats.total_transactions)}
-                                </h3>
-
-                                <p className="mt-1 text-[11px] text-gray-400">
-                                    Transaksi terhubung ke pelanggan
-                                </p>
-                            </div>
-
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                                <Icon name="cart" size={23} />
-                            </div>
-                        </div>
-                    </div>
+                    <StatCard
+                        title="Total Pelanggan"
+                        value={formatNumber(stats.total_customers)}
+                        description="Seluruh pelanggan terdaftar"
+                        icon="users"
+                        tone="bg-[#842630]/10 text-[#842630]"
+                    />
+                    <StatCard
+                        title="Pelanggan Aktif"
+                        value={formatNumber(stats.active_customers)}
+                        description="Memiliki riwayat transaksi"
+                        icon="user"
+                        tone="bg-emerald-50 text-emerald-600"
+                    />
+                    <StatCard
+                        title="Total Transaksi Pelanggan"
+                        value={formatNumber(stats.total_transactions)}
+                        description="Transaksi terhubung ke pelanggan"
+                        icon="cart"
+                        tone="bg-blue-50 text-blue-600"
+                    />
                 </div>
 
-                {/* TABLE CONTAINER */}
-
+                {/* Tabel */}
                 <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
-                    {/* TABLE HEADER */}
+                    <div className="flex flex-col justify-between gap-4 border-b border-gray-100 px-6 py-5 lg:flex-row lg:items-center">
+                        <div className="flex items-center gap-3">
+                            <div>
+                                <h2 className="font-bold text-[#19191C]">
+                                    Daftar Pelanggan
+                                </h2>
+                                <p className="mt-0.5 text-xs text-gray-400">
+                                    Informasi seluruh pelanggan yang terdaftar.
+                                </p>
+                            </div>
 
-                    <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6">
-                        <div>
-                            <h3 className="text-sm font-bold text-gray-900">
-                                Daftar Pelanggan
-                            </h3>
-
-                            <p className="mt-1 text-xs text-gray-500">
-                                Informasi seluruh pelanggan yang terdaftar.
-                            </p>
+                            <span className="hidden w-fit rounded-full bg-[#842630]/10 px-3 py-1.5 text-xs font-bold text-[#842630] sm:inline-flex">
+                                {formatNumber(
+                                    customers?.total ?? customerData.length,
+                                )}{" "}
+                                Pelanggan
+                            </span>
                         </div>
-
-                        {/* SEARCH */}
 
                         <form
                             onSubmit={handleSearch}
-                            className="flex w-full gap-2 sm:max-w-md"
+                            className="flex w-full gap-2 lg:max-w-md"
                         >
                             <div className="relative min-w-0 flex-1">
                                 <Icon
                                     name="search"
-                                    size={17}
-                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                                    size={16}
+                                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                                 />
-
                                 <input
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Cari nama, telepon, email..."
-                                    className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-3 text-xs text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10"
+                                    className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#842630] focus:ring-2 focus:ring-[#842630]/10"
                                 />
                             </div>
 
                             <button
                                 type="submit"
-                                className="rounded-xl bg-[#842630] px-4 text-xs font-bold text-white transition hover:bg-[#6e1e27]"
+                                className="rounded-xl bg-[#842630] px-4 text-sm font-semibold text-white transition hover:bg-[#6d1e27]"
                             >
                                 Cari
                             </button>
@@ -661,7 +552,7 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                                 <button
                                     type="button"
                                     onClick={clearSearch}
-                                    className="rounded-xl border border-gray-200 px-3 text-xs font-semibold text-gray-500 transition hover:bg-gray-50"
+                                    className="rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-500 transition hover:bg-gray-50"
                                 >
                                     Reset
                                 </button>
@@ -669,151 +560,127 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                         </form>
                     </div>
 
-                    {/* TABLE */}
+                    {customerData.length > 0 ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[850px] text-left">
+                                <thead className="bg-[#FAFAFA]">
+                                    <tr>
+                                        <th className={thClass}>Pelanggan</th>
+                                        <th className={thClass}>Kontak</th>
+                                        <th className={thClass}>Alamat</th>
+                                        <th
+                                            className={`${thClass} text-center`}
+                                        >
+                                            Transaksi
+                                        </th>
+                                        <th
+                                            className={`${thClass} text-center`}
+                                        >
+                                            Tanggal Daftar
+                                        </th>
+                                        <th
+                                            className={`${thClass} text-center`}
+                                        >
+                                            Aksi
+                                        </th>
+                                    </tr>
+                                </thead>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[850px] text-left">
-                            <thead>
-                                <tr className="border-b border-gray-100 bg-gray-50/70">
-                                    <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Pelanggan
-                                    </th>
-
-                                    <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Kontak
-                                    </th>
-
-                                    <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Alamat
-                                    </th>
-
-                                    <th className="px-6 py-4 text-center text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Transaksi
-                                    </th>
-
-                                    <th className="px-6 py-4 text-center text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Tanggal Daftar
-                                    </th>
-
-                                    <th className="px-6 py-4 text-center text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                        Aksi
-                                    </th>
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-gray-100">
-                                {customerData.length > 0 ? (
-                                    customerData.map((customer) => (
+                                <tbody className="divide-y divide-gray-100">
+                                    {customerData.map((customer) => (
                                         <tr
                                             key={customer.id}
-                                            className="transition hover:bg-gray-50/70"
+                                            className="transition hover:bg-gray-50/60"
                                         >
-                                            {/* NAMA */}
-
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center gap-3">
                                                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#842630]/10 text-sm font-bold uppercase text-[#842630]">
-                                                        {customer.name
-                                                            ?.charAt(0)
-                                                            .toUpperCase()}
+                                                        {customer.name?.charAt(
+                                                            0,
+                                                        )}
                                                     </div>
 
                                                     <div>
-                                                        <p className="text-sm font-bold text-gray-800">
+                                                        <p className="text-sm font-bold text-[#19191C]">
                                                             {customer.name}
                                                         </p>
-
-                                                        <p className="mt-0.5 text-[10px] text-gray-400">
+                                                        <p className="mt-0.5 text-xs text-gray-400">
                                                             ID: #{customer.id}
                                                         </p>
                                                     </div>
                                                 </div>
                                             </td>
 
-                                            {/* KONTAK */}
-
                                             <td className="px-6 py-4">
                                                 <div className="space-y-1.5">
-                                                    <div className="flex items-center gap-2 text-xs text-gray-600">
+                                                    <div className="flex items-center gap-2 text-sm text-gray-600">
                                                         <Icon
                                                             name="phone"
-                                                            size={13}
+                                                            size={14}
                                                             className="text-gray-400"
                                                         />
-
                                                         {customer.phone || "-"}
                                                     </div>
-
                                                     <div className="flex items-center gap-2 text-xs text-gray-400">
                                                         <Icon
                                                             name="mail"
-                                                            size={13}
+                                                            size={14}
                                                         />
-
                                                         {customer.email || "-"}
                                                     </div>
                                                 </div>
                                             </td>
 
-                                            {/* ALAMAT */}
-
                                             <td className="max-w-[220px] px-6 py-4">
-                                                <div className="flex items-start gap-2 text-xs leading-relaxed text-gray-500">
+                                                <div className="flex items-start gap-2 text-sm leading-relaxed text-gray-500">
                                                     <Icon
                                                         name="map"
                                                         size={14}
-                                                        className="mt-0.5 shrink-0 text-gray-400"
+                                                        className="mt-1 text-gray-400"
                                                     />
-
                                                     <span className="line-clamp-2">
-                                                        {customer.address ||
-                                                            "Belum ada alamat"}
+                                                        {customer.address || (
+                                                            <span className="italic text-gray-400">
+                                                                Belum ada alamat
+                                                            </span>
+                                                        )}
                                                     </span>
                                                 </div>
                                             </td>
 
-                                            {/* TRANSAKSI */}
-
                                             <td className="px-6 py-4 text-center">
-                                                <span className="inline-flex min-w-9 items-center justify-center rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                                                <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-[#842630]/10 px-3 py-1 text-xs font-bold text-[#842630]">
                                                     {formatNumber(
                                                         customer.transactions_count,
                                                     )}
                                                 </span>
                                             </td>
 
-                                            {/* TANGGAL */}
-
-                                            <td className="px-6 py-4 text-center">
-                                                <p className="text-xs font-medium text-gray-600">
-                                                    {customer.created_at
-                                                        ? new Date(
-                                                              customer.created_at,
-                                                          ).toLocaleDateString(
-                                                              "id-ID",
-                                                              {
-                                                                  day: "2-digit",
-                                                                  month: "short",
-                                                                  year: "numeric",
-                                                              },
-                                                          )
-                                                        : "-"}
-                                                </p>
+                                            <td className="px-6 py-4 text-center text-sm text-gray-500">
+                                                {customer.created_at
+                                                    ? new Date(
+                                                          customer.created_at,
+                                                      ).toLocaleDateString(
+                                                          "id-ID",
+                                                          {
+                                                              day: "2-digit",
+                                                              month: "short",
+                                                              year: "numeric",
+                                                          },
+                                                      )
+                                                    : "-"}
                                             </td>
-
-                                            {/* AKSI */}
 
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button
                                                         type="button"
                                                         onClick={() =>
-                                                            openEditModal(
-                                                                customer,
-                                                            )
+                                                            openEdit(customer)
                                                         }
-                                                        title="Edit pelanggan"
-                                                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:border-[#842630]/30 hover:bg-[#842630]/5 hover:text-[#842630]"
+                                                        title="Edit"
+                                                        aria-label={`Edit ${customer.name}`}
+                                                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition hover:bg-blue-100"
                                                     >
                                                         <Icon
                                                             name="edit"
@@ -828,8 +695,9 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                                                                 customer,
                                                             )
                                                         }
-                                                        title="Hapus pelanggan"
-                                                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                                        title="Hapus"
+                                                        aria-label={`Hapus ${customer.name}`}
+                                                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100"
                                                     >
                                                         <Icon
                                                             name="trash"
@@ -839,66 +707,45 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td
-                                            colSpan="6"
-                                            className="px-6 py-16 text-center"
-                                        >
-                                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100 text-gray-400">
-                                                <Icon name="users" size={26} />
-                                            </div>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <div className="px-6 py-14 text-center">
+                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-50 text-gray-300">
+                                <Icon name="users" size={24} />
+                            </div>
 
-                                            <h4 className="mt-4 text-sm font-bold text-gray-700">
-                                                {filters.search
-                                                    ? "Pelanggan tidak ditemukan"
-                                                    : "Belum ada pelanggan"}
-                                            </h4>
+                            <h4 className="mt-3 text-sm font-semibold text-gray-700">
+                                {filters.search
+                                    ? "Pelanggan Tidak Ditemukan"
+                                    : "Belum Ada Pelanggan"}
+                            </h4>
+                            <p className="mt-1 text-xs text-gray-400">
+                                {filters.search
+                                    ? "Coba gunakan kata kunci pencarian yang berbeda."
+                                    : "Tambahkan pelanggan pertama untuk mulai mengelola data pelanggan."}
+                            </p>
 
-                                            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-gray-400">
-                                                {filters.search
-                                                    ? "Coba gunakan kata kunci pencarian yang berbeda."
-                                                    : "Tambahkan pelanggan pertama untuk mulai mengelola data pelanggan RALING."}
-                                            </p>
-
-                                            {!filters.search && (
-                                                <button
-                                                    type="button"
-                                                    onClick={openCreateModal}
-                                                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#842630] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#6e1e27]"
-                                                >
-                                                    <Icon
-                                                        name="plus"
-                                                        size={15}
-                                                    />
-                                                    Tambah Pelanggan
-                                                </button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* PAGINATION */}
+                            {!filters.search && (
+                                <button
+                                    type="button"
+                                    onClick={openCreate}
+                                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#842630] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6d1e27]"
+                                >
+                                    <Icon name="plus" size={16} />
+                                    Tambah Pelanggan
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     {customerData.length > 0 && (
-                        <div className="flex flex-col justify-between gap-4 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
-                            <p className="text-xs text-gray-500">
-                                Menampilkan{" "}
-                                <span className="font-bold text-gray-700">
-                                    {customers.from || 0}
-                                </span>{" "}
-                                sampai{" "}
-                                <span className="font-bold text-gray-700">
-                                    {customers.to || 0}
-                                </span>{" "}
-                                dari{" "}
-                                <span className="font-bold text-gray-700">
-                                    {customers.total || 0}
-                                </span>{" "}
+                        <div className="flex flex-col justify-between gap-4 border-t border-gray-100 px-6 py-4 sm:flex-row sm:items-center">
+                            <p className="text-xs text-gray-400">
+                                Menampilkan {customers.from || 0}–
+                                {customers.to || 0} dari {customers.total || 0}{" "}
                                 pelanggan
                             </p>
 
@@ -910,16 +757,14 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                                         preserveScroll
                                         preserveState
                                         onClick={(e) => {
-                                            if (!link.url) {
-                                                e.preventDefault();
-                                            }
+                                            if (!link.url) e.preventDefault();
                                         }}
-                                        className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition ${
+                                        className={`flex h-9 min-w-9 items-center justify-center rounded-xl px-3 text-xs font-semibold transition ${
                                             link.active
                                                 ? "bg-[#842630] text-white shadow-sm"
                                                 : link.url
-                                                  ? "border border-gray-200 text-gray-500 hover:border-[#842630] hover:text-[#842630]"
-                                                  : "cursor-not-allowed border border-gray-100 text-gray-300"
+                                                  ? "border border-gray-200 bg-white text-gray-500 hover:border-[#842630] hover:text-[#842630]"
+                                                  : "cursor-not-allowed border border-gray-100 bg-white text-gray-300"
                                         }`}
                                     >
                                         <span
@@ -933,35 +778,12 @@ export default function Index({ customers, filters = {}, stats = {} }) {
                         </div>
                     )}
                 </section>
-
-                {/* INFORMATION */}
-
-                <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
-                    <div className="mt-0.5 text-blue-600">
-                        <Icon name="info" size={19} />
-                    </div>
-
-                    <div>
-                        <p className="text-xs font-bold text-blue-800">
-                            Informasi Manajemen Pelanggan
-                        </p>
-
-                        <p className="mt-1 text-xs leading-relaxed text-blue-700/80">
-                            Data pelanggan digunakan untuk membantu pencatatan
-                            transaksi dan melihat jumlah transaksi setiap
-                            pelanggan. Menghapus data pelanggan tidak menghapus
-                            riwayat transaksi yang sudah tersimpan.
-                        </p>
-                    </div>
-                </div>
             </div>
 
-            {/* MODAL */}
-
             <CustomerModal
-                show={showModal}
+                show={modal.open}
                 onClose={closeModal}
-                customer={selectedCustomer}
+                customer={modal.customer}
             />
         </AdminLayout>
     );
