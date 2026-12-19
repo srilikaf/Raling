@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Head, Link, usePage, router } from "@inertiajs/react";
 
-const Icon = ({ name, size = 20 }) => {
+const Icon = ({ name, size = 20, className = "" }) => {
     const paths = {
         dashboard: (
             <>
@@ -77,6 +77,7 @@ const Icon = ({ name, size = 20 }) => {
                 <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
             </>
         ),
+        chevron: <path d="m6 9 6 6 6-6" />,
         logout: (
             <>
                 <path d="M10 17l5-5-5-5" />
@@ -96,7 +97,7 @@ const Icon = ({ name, size = 20 }) => {
             strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="shrink-0"
+            className={`shrink-0 ${className}`}
         >
             {paths[name]}
         </svg>
@@ -237,6 +238,22 @@ export default function AdminLayout({ title, subtitle, children }) {
     const [mobileMenu, setMobileMenu] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutOpen, setLogoutOpen] = useState(false);
+    const [profileOpen, setProfileOpen] = useState(false);
+
+    useEffect(() => {
+        if (!profileOpen) return;
+
+        const close = () => setProfileOpen(false);
+        const onKey = (e) => e.key === "Escape" && close();
+
+        document.addEventListener("click", close);
+        document.addEventListener("keydown", onKey);
+
+        return () => {
+            document.removeEventListener("click", close);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [profileOpen]);
 
     const user = props.auth?.user;
     const userName = user?.name || "Admin";
@@ -424,33 +441,77 @@ export default function AdminLayout({ title, subtitle, children }) {
                             </div>
 
                             {/* PROFIL PENGGUNA */}
-                            <div className="flex items-center gap-2">
-                                <div
-                                    title={userName}
-                                    className="flex h-10 w-10 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white"
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setProfileOpen((open) => !open);
+                                    }}
+                                    aria-haspopup="menu"
+                                    aria-expanded={profileOpen}
+                                    className="flex items-center gap-3 rounded-2xl py-1 pl-1 pr-2 transition hover:bg-gray-100"
                                 >
-                                    {initial}
-                                </div>
+                                    <span
+                                        title={userName}
+                                        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white"
+                                    >
+                                        {initial}
+                                    </span>
 
-                                <div className="hidden xl:block">
-                                    <p className="text-xs font-bold text-gray-800">
-                                        {userName}
-                                    </p>
-                                    <p className="text-[10px] text-gray-500">
-                                        {user?.role || "Pengguna"}
-                                    </p>
-                                </div>
+                                    <span className="hidden text-left xl:block">
+                                        <span className="block text-xs font-bold text-gray-800">
+                                            {userName}
+                                        </span>
+                                        <span className="block text-[10px] capitalize text-gray-500">
+                                            {user?.role || "Pengguna"}
+                                        </span>
+                                    </span>
+
+                                    <Icon
+                                        name="chevron"
+                                        size={16}
+                                        className="text-gray-400"
+                                    />
+                                </button>
+
+                                {profileOpen && (
+                                    <div
+                                        role="menu"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="absolute right-0 top-full z-30 mt-2 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl"
+                                    >
+                                        <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-4">
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white">
+                                                {initial}
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-bold text-[#19191C]">
+                                                    {userName}
+                                                </p>
+                                                <p className="truncate text-xs capitalize text-gray-400">
+                                                    {user?.role || "Pengguna"}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="p-2">
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => {
+                                                    setProfileOpen(false);
+                                                    setLogoutOpen(true);
+                                                }}
+                                                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                                            >
+                                                <Icon name="logout" size={17} />
+                                                Keluar
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-
-                            {/* TOMBOL LOGOUT */}
-                            <button
-                                type="button"
-                                onClick={() => setLogoutOpen(true)}
-                                className="flex h-10 items-center gap-2 rounded-xl bg-red-50 px-3 text-sm font-semibold text-red-600 transition hover:bg-red-100 sm:px-4"
-                            >
-                                <Icon name="logout" size={17} />
-                                <span className="hidden sm:inline">Logout</span>
-                            </button>
                         </div>
                     </header>
 
