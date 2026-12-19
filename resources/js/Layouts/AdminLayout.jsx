@@ -59,11 +59,6 @@ const Icon = ({ name, size = 20, className = "" }) => {
                 <path d="M3 5l2-2h14" />
             </>
         ),
-        utensils: (
-            <>
-                <path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3v18M17 3c-3 3-3 8 0 10" />
-            </>
-        ),
         settings: (
             <>
                 <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
@@ -105,36 +100,110 @@ const Icon = ({ name, size = 20, className = "" }) => {
 };
 
 /*
- * DAFTAR MENU SIDEBAR
- */
+|--------------------------------------------------------------------------
+| ROLE DAN HAK AKSES MENU
+|--------------------------------------------------------------------------
+*/
+
+const ROLE = {
+    SUPER_ADMIN: "super_admin",
+    ADMIN: "admin",
+    KASIR: "kasir",
+};
+
+const roleLabels = {
+    super_admin: "Super Admin",
+    admin: "Admin",
+    kasir: "Kasir",
+};
+
 const menuGroups = [
     {
         label: "Menu Utama",
-        items: [{ label: "Dashboard", href: "/dashboard", icon: "dashboard" }],
+        items: [
+            {
+                label: "Dashboard",
+                href: "/dashboard",
+                icon: "dashboard",
+                roles: ["super_admin", "admin", "kasir"],
+            },
+        ],
     },
     {
         label: "Penjualan",
         items: [
-            { label: "Transaksi", href: "/transactions", icon: "transaction" },
-            { label: "Pengeluaran", href: "/expenses", icon: "expense" },
-            { label: "Laporan", href: "/reports", icon: "report" },
+            {
+                label: "Transaksi",
+                href: "/transactions",
+                icon: "transaction",
+                roles: ["super_admin", "admin", "kasir"],
+            },
+            {
+                label: "Pengeluaran",
+                href: "/expenses",
+                icon: "expense",
+                roles: ["super_admin", "admin"],
+            },
+            {
+                label: "Laporan",
+                href: "/reports",
+                icon: "report",
+                roles: ["super_admin", "admin"],
+            },
         ],
     },
     {
         label: "Master Data",
         items: [
-            { label: "Kategori", href: "/categories", icon: "category" },
-            { label: "Produk", href: "/products", icon: "product" },
-            { label: "Pelanggan", href: "/customers", icon: "users" },
+            {
+                label: "Kategori",
+                href: "/categories",
+                icon: "category",
+                roles: ["super_admin", "admin"],
+            },
+            {
+                label: "Produk",
+                href: "/products",
+                icon: "product",
+                roles: ["super_admin", "admin", "kasir"],
+            },
+            {
+                label: "Pelanggan",
+                href: "/customers",
+                icon: "users",
+                roles: ["super_admin", "admin"],
+            },
         ],
     },
     {
         label: "Konfigurasi",
         items: [
-            { label: "Pengaturan Toko", href: "/settings", icon: "settings" },
+            {
+                label: "Pengaturan Toko",
+                href: "/settings",
+                icon: "settings",
+                roles: ["super_admin", "admin"],
+            },
+        ],
+    },
+    {
+        label: "Administrasi",
+        items: [
+            {
+                label: "Manajemen User",
+                href: "/users",
+                icon: "users",
+                roles: ["super_admin"],
+            },
         ],
     },
 ];
+
+/*
+|--------------------------------------------------------------------------
+| LOGOUT MODAL
+|--------------------------------------------------------------------------
+*/
 
 const LogoutModal = ({ show, loading, onCancel, onConfirm }) => {
     const [rendered, setRendered] = useState(show);
@@ -156,6 +225,7 @@ const LogoutModal = ({ show, loading, onCancel, onConfirm }) => {
         if (!show) return;
 
         const onKey = (e) => e.key === "Escape" && !loading && onCancel();
+
         document.addEventListener("keydown", onKey);
 
         return () => document.removeEventListener("keydown", onKey);
@@ -187,6 +257,7 @@ const LogoutModal = ({ show, loading, onCancel, onConfirm }) => {
                 <h3 className="mt-4 text-lg font-bold text-[#19191C]">
                     Keluar dari Akun?
                 </h3>
+
                 <p className="mt-1.5 text-sm text-gray-500">
                     Kamu akan keluar dari sistem RALING dan perlu login kembali
                     untuk melanjutkan.
@@ -218,6 +289,12 @@ const LogoutModal = ({ show, loading, onCancel, onConfirm }) => {
     );
 };
 
+/*
+|--------------------------------------------------------------------------
+| NAVIGATION ITEM
+|--------------------------------------------------------------------------
+*/
+
 const NavItem = ({ href, icon, children, active, onClick }) => (
     <Link
         href={href}
@@ -233,8 +310,15 @@ const NavItem = ({ href, icon, children, active, onClick }) => (
     </Link>
 );
 
+/*
+|--------------------------------------------------------------------------
+| ADMIN LAYOUT
+|--------------------------------------------------------------------------
+*/
+
 export default function AdminLayout({ title, subtitle, children }) {
     const { url, props } = usePage();
+
     const [mobileMenu, setMobileMenu] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutOpen, setLogoutOpen] = useState(false);
@@ -255,9 +339,43 @@ export default function AdminLayout({ title, subtitle, children }) {
         };
     }, [profileOpen]);
 
+    /*
+    |--------------------------------------------------------------------------
+    | INFORMASI PENGGUNA
+    |--------------------------------------------------------------------------
+    */
+
     const user = props.auth?.user;
-    const userName = user?.name || "Admin";
+
+    const userName = user?.name || "Pengguna";
+
+    const userRole = String(user?.role || "")
+        .toLowerCase()
+        .trim()
+        .replace(/[\s-]+/g, "_");
+
+    const roleLabel = roleLabels[userRole] || "Pengguna";
+
     const initial = userName.charAt(0).toUpperCase();
+
+    /*
+    |--------------------------------------------------------------------------
+    | FILTER MENU BERDASARKAN ROLE
+    |--------------------------------------------------------------------------
+    */
+
+    const visibleMenuGroups = menuGroups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => item.roles.includes(userRole)),
+        }))
+        .filter((group) => group.items.length > 0);
+
+    /*
+    |--------------------------------------------------------------------------
+    | TANGGAL
+    |--------------------------------------------------------------------------
+    */
 
     const today = new Intl.DateTimeFormat("id-ID", {
         weekday: "long",
@@ -265,6 +383,12 @@ export default function AdminLayout({ title, subtitle, children }) {
         month: "long",
         year: "numeric",
     }).format(new Date());
+
+    /*
+    |--------------------------------------------------------------------------
+    | ACTIVE MENU
+    |--------------------------------------------------------------------------
+    */
 
     const isActive = (href) => {
         const path = url.split("?")[0];
@@ -276,7 +400,12 @@ export default function AdminLayout({ title, subtitle, children }) {
 
     const closeMobileMenu = () => setMobileMenu(false);
 
-    // PROSES LOGOUT (dikonfirmasi lewat modal)
+    /*
+    |--------------------------------------------------------------------------
+    | LOGOUT
+    |--------------------------------------------------------------------------
+    */
+
     const handleLogout = () => {
         setLoggingOut(true);
 
@@ -291,6 +420,12 @@ export default function AdminLayout({ title, subtitle, children }) {
             },
         );
     };
+
+    /*
+    |--------------------------------------------------------------------------
+    | SIDEBAR
+    |--------------------------------------------------------------------------
+    */
 
     const sidebar = (
         <div className="flex h-full flex-col bg-[#19191C] text-white">
@@ -313,6 +448,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                         <h1 className="text-xl font-black leading-none tracking-[0.14em] text-white">
                             RALING
                         </h1>
+
                         <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
                             Ramen Keliling
                         </p>
@@ -320,7 +456,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                 </Link>
             </div>
 
-            {/* MENU PER GRUP */}
+            {/* MENU PER ROLE */}
             <div
                 className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5
                     [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.15)_transparent]
@@ -329,7 +465,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                     [&::-webkit-scrollbar-thumb]:rounded-full
                     [&::-webkit-scrollbar-thumb]:bg-white/15"
             >
-                {menuGroups.map((group) => (
+                {visibleMenuGroups.map((group) => (
                     <div key={group.label}>
                         <p className="mb-2 px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">
                             {group.label}
@@ -357,6 +493,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                 <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
                     <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-green-400" />
+
                         <span className="text-xs font-semibold text-gray-200">
                             Sistem Berjalan
                         </span>
@@ -369,6 +506,12 @@ export default function AdminLayout({ title, subtitle, children }) {
             </div>
         </div>
     );
+
+    /*
+    |--------------------------------------------------------------------------
+    | RENDER
+    |--------------------------------------------------------------------------
+    */
 
     return (
         <>
@@ -428,13 +571,16 @@ export default function AdminLayout({ title, subtitle, children }) {
                         </div>
 
                         <div className="flex items-center gap-2 sm:gap-5">
+                            {/* TANGGAL */}
                             <div className="hidden items-center gap-2 text-sm text-gray-500 lg:flex">
                                 <Icon name="calendar" size={17} />
                                 {today}
                             </div>
 
+                            {/* STATUS ONLINE */}
                             <div className="hidden items-center gap-2 rounded-full border border-green-100 bg-green-50 px-3 py-2 sm:flex">
                                 <span className="h-2 w-2 rounded-full bg-green-500" />
+
                                 <span className="text-xs font-semibold text-green-700">
                                     Online
                                 </span>
@@ -463,8 +609,9 @@ export default function AdminLayout({ title, subtitle, children }) {
                                         <span className="block text-xs font-bold text-gray-800">
                                             {userName}
                                         </span>
-                                        <span className="block text-[10px] capitalize text-gray-500">
-                                            {user?.role || "Pengguna"}
+
+                                        <span className="block text-[10px] text-gray-500">
+                                            {roleLabel}
                                         </span>
                                     </span>
 
@@ -475,6 +622,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                                     />
                                 </button>
 
+                                {/* DROPDOWN PROFIL */}
                                 {profileOpen && (
                                     <div
                                         role="menu"
@@ -485,12 +633,14 @@ export default function AdminLayout({ title, subtitle, children }) {
                                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white">
                                                 {initial}
                                             </span>
+
                                             <div className="min-w-0">
                                                 <p className="truncate text-sm font-bold text-[#19191C]">
                                                     {userName}
                                                 </p>
-                                                <p className="truncate text-xs capitalize text-gray-400">
-                                                    {user?.role || "Pengguna"}
+
+                                                <p className="truncate text-xs text-gray-400">
+                                                    {roleLabel}
                                                 </p>
                                             </div>
                                         </div>
@@ -520,6 +670,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                 </main>
             </div>
 
+            {/* LOGOUT MODAL */}
             <LogoutModal
                 show={logoutOpen}
                 loading={loggingOut}

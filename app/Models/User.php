@@ -28,13 +28,35 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
+    /**
+     * Memeriksa Super Admin.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'super_admin';
+    }
+
+    /**
+     * Memeriksa Admin.
+     */
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
+    /**
+     * Memeriksa Kasir.
+     */
     public function isKasir(): bool
     {
         return $this->role === 'kasir';
+    }
+
+    /**
+     * Memeriksa apakah pengguna memiliki salah satu role.
+     */
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
     }
 }

@@ -10,6 +10,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\UserController;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,6 +29,22 @@ Route::get('/', function () {
 */
 
 Route::middleware(['auth'])->group(function () {
+
+    // Manajemen User - Khusus Super Admin
+    Route::middleware(['role:super_admin'])->group(function () {
+        Route::get('/users', [UserController::class, 'index'])
+            ->name('users.index');
+
+        Route::post('/users', [UserController::class, 'store'])
+            ->name('users.store');
+
+        Route::put('/users/{user}', [UserController::class, 'update'])
+            ->name('users.update');
+
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])
+            ->name('users.destroy');
+    });
+
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])
