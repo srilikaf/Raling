@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\Product;
+use App\Models\Customer;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class TransactionController extends Controller
 
     public function index()
     {
-        $transactions = Transaction::with('details.product')
+        $transactions = Transaction::with('details.product', 'customer')
             ->latest()
             ->paginate(10);
 
@@ -43,8 +44,17 @@ class TransactionController extends Controller
             ->where('stock', '>', 0)
             ->get();
 
+        $customers = Customer::select(
+            'id',
+            'name',
+            'phone'
+        )
+            ->orderBy('name')
+            ->get();
+
         return Inertia::render('Transactions/Create', [
             'products' => $products,
+            'customers' => $customers,
         ]);
     }
 
@@ -57,6 +67,7 @@ class TransactionController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'customer_id' => 'nullable|integer|exists:customers,id',
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'nullable|string|max:20',
             'payment_method' => 'required|string|max:50',
@@ -67,14 +78,50 @@ class TransactionController extends Controller
         ]);
 
         DB::transaction(function () use ($validated) {
+
             $totalPrice = 0;
             $items = [];
+
+            /*
+            |--------------------------------------------------------------------------
+            | Ambil Data Pelanggan
+            |--------------------------------------------------------------------------
+            */
+
+            $customerId = $validated['customer_id'] ?? null;
+
+            $customerName = $validated['customer_name'];
+            $customerPhone = $validated['customer_phone'] ?? null;
+
+            if ($customerId) {
+                $customer = Customer::whereKey($customerId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Gunakan data terbaru dari database
+                // sebagai snapshot informasi transaksi.
+                $customerName = $customer->name;
+                $customerPhone = $customer->phone;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Gabungkan Produk yang Sama
+            |--------------------------------------------------------------------------
+            */
 
             $groupedItems = collect($validated['items'])
                 ->groupBy('product_id')
                 ->map(fn ($productItems) => $productItems->sum('quantity'));
 
+            /*
+            |--------------------------------------------------------------------------
+            | Validasi Stok dan Hitung Total
+            |--------------------------------------------------------------------------
+            */
+
             foreach ($groupedItems as $productId => $quantity) {
+
                 $product = Product::whereKey($productId)
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -86,6 +133,7 @@ class TransactionController extends Controller
                 }
 
                 $subtotal = $product->price * $quantity;
+
                 $totalPrice += $subtotal;
 
                 $items[] = [
@@ -96,18 +144,37 @@ class TransactionController extends Controller
                 ];
             }
 
+            /*
+            |--------------------------------------------------------------------------
+            | Buat Transaksi
+            |--------------------------------------------------------------------------
+            */
+
             $transaction = Transaction::create([
                 'invoice_number' => 'RAL-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4)),
-                'customer_name' => $validated['customer_name'],
-                'customer_phone' => $validated['customer_phone'] ?? null,
+
+                'customer_id' => $customerId,
+
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+
                 'total_price' => $totalPrice,
+
                 'payment_method' => $validated['payment_method'],
                 'payment_status' => 'unpaid',
                 'order_status' => 'pending',
+
                 'notes' => $validated['notes'] ?? null,
             ]);
 
+            /*
+            |--------------------------------------------------------------------------
+            | Simpan Detail Transaksi dan Kurangi Stok
+            |--------------------------------------------------------------------------
+            */
+
             foreach ($items as $item) {
+
                 $transaction->details()->create($item);
 
                 Product::whereKey($item['product_id'])
@@ -128,18 +195,20 @@ class TransactionController extends Controller
 
     public function show(Transaction $transaction)
     {
-        $transaction->load('details.product');
+        $transaction->load('details.product', 'customer');
 
         $setting = Setting::first();
 
         return Inertia::render('Transactions/Show', [
             'transaction' => $transaction,
+
             'settings' => $setting ? [
                 'store_name' => $setting->store_name,
                 'description' => $setting->description,
                 'address' => $setting->address,
                 'phone' => $setting->phone,
                 'email' => $setting->email,
+
                 'logo_url' => $setting->logo
                     ? Storage::url($setting->logo)
                     : null,
@@ -155,18 +224,20 @@ class TransactionController extends Controller
 
     public function invoice(Transaction $transaction)
     {
-        $transaction->load('details.product');
+        $transaction->load('details.product', 'customer');
 
         $setting = Setting::first();
 
         return Inertia::render('Transactions/Invoice', [
             'transaction' => $transaction,
+
             'settings' => $setting ? [
                 'store_name' => $setting->store_name,
                 'description' => $setting->description,
                 'address' => $setting->address,
                 'phone' => $setting->phone,
                 'email' => $setting->email,
+
                 'logo_url' => $setting->logo
                     ? Storage::url($setting->logo)
                     : null,
@@ -183,6 +254,7 @@ class TransactionController extends Controller
     public function updatePayment(Transaction $transaction)
     {
         DB::transaction(function () use ($transaction) {
+
             $transaction = Transaction::whereKey($transaction->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -220,6 +292,7 @@ class TransactionController extends Controller
         ]);
 
         DB::transaction(function () use ($transaction, $validated) {
+
             $transaction = Transaction::whereKey($transaction->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -248,6 +321,7 @@ class TransactionController extends Controller
             }
 
             if ($newStatus === 'cancelled') {
+
                 if ($transaction->payment_status === 'paid') {
                     throw ValidationException::withMessages([
                         'order_status' => 'Transaksi yang sudah lunas tidak dapat dibatalkan melalui fitur ini.',
@@ -257,6 +331,7 @@ class TransactionController extends Controller
                 $transaction->load('details');
 
                 foreach ($transaction->details as $detail) {
+
                     $product = Product::whereKey($detail->product_id)
                         ->lockForUpdate()
                         ->firstOrFail();

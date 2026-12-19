@@ -162,7 +162,7 @@ export default function Show({ product }) {
                             {/* Tombol Edit */}
                             <div className="mt-7">
                                 <Link
-                                    href={route("products.edit", product.id)}
+                                    href={`${route("products.index")}?edit=${product.id}`}
                                     className="inline-flex w-full items-center justify-center rounded-xl bg-[#842630] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#6d1e27] md:w-auto"
                                 >
                                     Edit Produk

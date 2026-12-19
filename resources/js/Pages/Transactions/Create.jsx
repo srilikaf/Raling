@@ -119,10 +119,13 @@ function SectionHeader({ icon, title, desc, tone = "maroon", right }) {
     );
 }
 
-export default function Create({ products = [] }) {
+export default function Create({ products = [], customers = [] }) {
     const [search, setSearch] = useState("");
+    const [customerSearch, setCustomerSearch] = useState("");
+    const [showCustomerResults, setShowCustomerResults] = useState(false);
 
     const { data, setData, post, processing, errors } = useForm({
+        customer_id: null,
         customer_name: "",
         customer_phone: "",
         payment_method: "cash",
@@ -165,6 +168,37 @@ export default function Create({ products = [] }) {
     const filteredProducts = products.filter((product) =>
         product.name.toLowerCase().includes(search.toLowerCase()),
     );
+
+    // Pencarian pelanggan berdasarkan nama atau nomor telepon.
+    const filteredCustomers = customers.filter((customer) => {
+        const keyword = customerSearch.trim().toLowerCase();
+        const name = String(customer.name || "").toLowerCase();
+        const phone = String(customer.phone || "").toLowerCase();
+
+        return name.includes(keyword) || phone.includes(keyword);
+    });
+
+    const selectCustomer = (customer) => {
+        setData({
+            ...data,
+            customer_id: customer.id,
+            customer_name: customer.name || "",
+            customer_phone: customer.phone || "",
+        });
+        setCustomerSearch("");
+        setShowCustomerResults(false);
+    };
+
+    const clearCustomer = () => {
+        setData({
+            ...data,
+            customer_id: null,
+            customer_name: "",
+            customer_phone: "",
+        });
+        setCustomerSearch("");
+        setShowCustomerResults(false);
+    };
 
     const getQty = (productId) =>
         data.items.find((i) => Number(i.product_id) === Number(productId))
@@ -280,58 +314,191 @@ export default function Create({ products = [] }) {
                                 <SectionHeader
                                     icon="user"
                                     title="Informasi Pelanggan"
-                                    desc="Masukkan informasi pelanggan."
+                                    desc="Pilih pelanggan terdaftar atau isi data pelanggan secara manual."
                                 />
 
-                                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                                    <div>
-                                        <label className="mb-2 block text-sm font-semibold text-gray-700">
-                                            Nama Pelanggan{" "}
-                                            <span className="text-red-500">
-                                                *
-                                            </span>
+                                {/* Pencarian dan pemilihan pelanggan terdaftar */}
+                                <div className="mb-5">
+                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                        <label className="block text-sm font-semibold text-gray-700">
+                                            Cari Pelanggan Terdaftar
                                         </label>
+                                        <span className="text-xs text-gray-400">
+                                            {customers.length} pelanggan
+                                            terdaftar
+                                        </span>
+                                    </div>
+
+                                    <div className="relative">
+                                        <Icon
+                                            name="search"
+                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                                        />
                                         <input
                                             type="text"
-                                            value={data.customer_name}
-                                            onChange={(e) =>
-                                                setData(
-                                                    "customer_name",
-                                                    e.target.value,
-                                                )
+                                            value={customerSearch}
+                                            onFocus={() =>
+                                                setShowCustomerResults(true)
                                             }
-                                            placeholder="Masukkan nama pelanggan"
-                                            className={inputClass}
+                                            onChange={(e) => {
+                                                setCustomerSearch(
+                                                    e.target.value,
+                                                );
+                                                setShowCustomerResults(true);
+                                            }}
+                                            placeholder="Cari berdasarkan nama atau nomor telepon..."
+                                            className={`${inputClass} pl-10`}
                                         />
-                                        {errors.customer_name && (
-                                            <p className="mt-2 text-xs text-red-500">
-                                                {errors.customer_name}
-                                            </p>
+
+                                        {showCustomerResults && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Tutup hasil pencarian pelanggan"
+                                                    className="fixed inset-0 z-10 cursor-default"
+                                                    onClick={() =>
+                                                        setShowCustomerResults(
+                                                            false,
+                                                        )
+                                                    }
+                                                />
+                                                <div className="absolute left-0 right-0 top-full z-20 mt-2 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
+                                                    {filteredCustomers.length >
+                                                    0 ? (
+                                                        filteredCustomers.map(
+                                                            (customer) => (
+                                                                <button
+                                                                    key={
+                                                                        customer.id
+                                                                    }
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        selectCustomer(
+                                                                            customer,
+                                                                        )
+                                                                    }
+                                                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition hover:bg-[#842630]/5"
+                                                                >
+                                                                    <span className="min-w-0">
+                                                                        <span className="block truncate text-sm font-semibold text-gray-800">
+                                                                            {
+                                                                                customer.name
+                                                                            }
+                                                                        </span>
+                                                                        <span className="mt-0.5 block text-xs text-gray-400">
+                                                                            {customer.phone ||
+                                                                                "Nomor telepon belum tersedia"}
+                                                                        </span>
+                                                                    </span>
+                                                                    <span className="flex-shrink-0 rounded-lg bg-[#842630]/10 px-2.5 py-1.5 text-xs font-semibold text-[#842630]">
+                                                                        Pilih
+                                                                    </span>
+                                                                </button>
+                                                            ),
+                                                        )
+                                                    ) : (
+                                                        <p className="px-3 py-5 text-center text-sm text-gray-400">
+                                                            {customers.length ===
+                                                            0
+                                                                ? "Belum ada pelanggan terdaftar. Isi data pelanggan secara manual."
+                                                                : "Pelanggan tidak ditemukan."}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </>
                                         )}
                                     </div>
 
-                                    <div>
-                                        <label className="mb-2 block text-sm font-semibold text-gray-700">
-                                            Nomor Telepon
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={data.customer_phone}
-                                            onChange={(e) =>
-                                                setData(
-                                                    "customer_phone",
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="08xxxxxxxxxx"
-                                            className={inputClass}
-                                        />
-                                        {errors.customer_phone && (
-                                            <p className="mt-2 text-xs text-red-500">
-                                                {errors.customer_phone}
-                                            </p>
-                                        )}
+                                    {data.customer_id && (
+                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2.5">
+                                            <div className="flex min-w-0 items-center gap-2 text-xs text-emerald-700">
+                                                <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100">
+                                                    <Icon
+                                                        name="user"
+                                                        className="h-3.5 w-3.5"
+                                                    />
+                                                </span>
+                                                <span className="truncate">
+                                                    Pelanggan dipilih:{" "}
+                                                    <strong>
+                                                        {data.customer_name}
+                                                    </strong>
+                                                </span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={clearCustomer}
+                                                className="text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+                                            >
+                                                Hapus pilihan
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="mb-4 border-t border-gray-100 pt-5">
+                                    <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                        Detail pelanggan transaksi
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-gray-700">
+                                                Nama Pelanggan{" "}
+                                                <span className="text-red-500">
+                                                    *
+                                                </span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={data.customer_name}
+                                                onChange={(e) =>
+                                                    setData({
+                                                        ...data,
+                                                        customer_id: null,
+                                                        customer_name:
+                                                            e.target.value,
+                                                    })
+                                                }
+                                                placeholder="Masukkan nama pelanggan"
+                                                className={inputClass}
+                                            />
+                                            {errors.customer_name && (
+                                                <p className="mt-2 text-xs text-red-500">
+                                                    {errors.customer_name}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-gray-700">
+                                                Nomor Telepon
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={data.customer_phone}
+                                                onChange={(e) =>
+                                                    setData({
+                                                        ...data,
+                                                        customer_id: null,
+                                                        customer_phone:
+                                                            e.target.value,
+                                                    })
+                                                }
+                                                placeholder="08xxxxxxxxxx"
+                                                className={inputClass}
+                                            />
+                                            {errors.customer_phone && (
+                                                <p className="mt-2 text-xs text-red-500">
+                                                    {errors.customer_phone}
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
+                                    <p className="mt-3 text-xs leading-relaxed text-gray-400">
+                                        Kamu juga bisa membuat transaksi tanpa
+                                        memilih pelanggan terdaftar. Isi nama
+                                        pelanggan secara manual jika diperlukan.
+                                    </p>
                                 </div>
                             </section>
 

@@ -18,6 +18,7 @@ class ProductController extends Controller
             'products' => Product::with('category')
                 ->latest()
                 ->get(),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
         ]);
     }
 

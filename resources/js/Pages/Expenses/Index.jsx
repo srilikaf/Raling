@@ -119,7 +119,7 @@ const SelectField = ({ className = "", children, ...props }) => (
     <div className="relative">
         <select
             {...props}
-            className={`${inputClass} cursor-pointer appearance-none pr-10 ${className}`}
+            className={`${inputClass} cursor-pointer appearance-none bg-none pr-10 ${className}`}
         >
             {children}
         </select>
