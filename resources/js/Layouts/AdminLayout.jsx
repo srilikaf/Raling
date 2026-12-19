@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { Head, Link, usePage } from "@inertiajs/react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Head, Link, usePage, router } from "@inertiajs/react";
 
 const Icon = ({ name, size = 20 }) => {
     const paths = {
@@ -76,6 +77,13 @@ const Icon = ({ name, size = 20 }) => {
                 <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
             </>
         ),
+        logout: (
+            <>
+                <path d="M10 17l5-5-5-5" />
+                <path d="M15 12H3" />
+                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+            </>
+        ),
     };
 
     return (
@@ -97,8 +105,6 @@ const Icon = ({ name, size = 20 }) => {
 
 /*
  * DAFTAR MENU SIDEBAR
- * Untuk menambah menu baru, cukup tambahkan satu baris di grup yang sesuai
- * (atau buat grup baru).
  */
 const menuGroups = [
     {
@@ -129,6 +135,88 @@ const menuGroups = [
     },
 ];
 
+const LogoutModal = ({ show, loading, onCancel, onConfirm }) => {
+    const [rendered, setRendered] = useState(show);
+    const [entered, setEntered] = useState(false);
+
+    useEffect(() => {
+        if (show) {
+            setRendered(true);
+            const id = requestAnimationFrame(() => setEntered(true));
+            return () => cancelAnimationFrame(id);
+        }
+
+        setEntered(false);
+        const timer = setTimeout(() => setRendered(false), 200);
+        return () => clearTimeout(timer);
+    }, [show]);
+
+    useEffect(() => {
+        if (!show) return;
+
+        const onKey = (e) => e.key === "Escape" && !loading && onCancel();
+        document.addEventListener("keydown", onKey);
+
+        return () => document.removeEventListener("keydown", onKey);
+    }, [show, loading, onCancel]);
+
+    if (!rendered) return null;
+
+    return createPortal(
+        <div
+            className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#19191C]/60 p-4 backdrop-blur-sm transition-opacity duration-200 ${
+                entered ? "opacity-100" : "opacity-0"
+            }`}
+            onClick={() => !loading && onCancel()}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                onClick={(e) => e.stopPropagation()}
+                className={`w-full max-w-sm overflow-hidden rounded-3xl bg-white p-7 text-center shadow-2xl transition-all duration-200 ${
+                    entered
+                        ? "translate-y-0 scale-100 opacity-100"
+                        : "translate-y-3 scale-95 opacity-0"
+                }`}
+            >
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+                    <Icon name="logout" size={26} />
+                </div>
+
+                <h3 className="mt-4 text-lg font-bold text-[#19191C]">
+                    Keluar dari Akun?
+                </h3>
+                <p className="mt-1.5 text-sm text-gray-500">
+                    Kamu akan keluar dari sistem RALING dan perlu login kembali
+                    untuk melanjutkan.
+                </p>
+
+                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        disabled={loading}
+                        className="flex-1 rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                    >
+                        Batal
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onConfirm}
+                        disabled={loading}
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#842630] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#842630]/20 transition hover:bg-[#6d1e27] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <Icon name="logout" size={16} />
+                        {loading ? "Keluar..." : "Ya, Keluar"}
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body,
+    );
+};
+
 const NavItem = ({ href, icon, children, active, onClick }) => (
     <Link
         href={href}
@@ -147,6 +235,8 @@ const NavItem = ({ href, icon, children, active, onClick }) => (
 export default function AdminLayout({ title, subtitle, children }) {
     const { url, props } = usePage();
     const [mobileMenu, setMobileMenu] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutOpen, setLogoutOpen] = useState(false);
 
     const user = props.auth?.user;
     const userName = user?.name || "Admin";
@@ -168,6 +258,22 @@ export default function AdminLayout({ title, subtitle, children }) {
     };
 
     const closeMobileMenu = () => setMobileMenu(false);
+
+    // PROSES LOGOUT (dikonfirmasi lewat modal)
+    const handleLogout = () => {
+        setLoggingOut(true);
+
+        router.post(
+            route("logout"),
+            {},
+            {
+                onFinish: () => {
+                    setLoggingOut(false);
+                    setLogoutOpen(false);
+                },
+            },
+        );
+    };
 
     const sidebar = (
         <div className="flex h-full flex-col bg-[#19191C] text-white">
@@ -304,25 +410,47 @@ export default function AdminLayout({ title, subtitle, children }) {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 sm:gap-5">
-                            <div className="hidden items-center gap-2 text-sm text-gray-500 sm:flex">
+                        <div className="flex items-center gap-2 sm:gap-5">
+                            <div className="hidden items-center gap-2 text-sm text-gray-500 lg:flex">
                                 <Icon name="calendar" size={17} />
                                 {today}
                             </div>
 
-                            <div className="flex items-center gap-2 rounded-full border border-green-100 bg-green-50 px-3 py-2">
+                            <div className="hidden items-center gap-2 rounded-full border border-green-100 bg-green-50 px-3 py-2 sm:flex">
                                 <span className="h-2 w-2 rounded-full bg-green-500" />
                                 <span className="text-xs font-semibold text-green-700">
                                     Online
                                 </span>
                             </div>
 
-                            <div
-                                title={userName}
-                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white"
-                            >
-                                {initial}
+                            {/* PROFIL PENGGUNA */}
+                            <div className="flex items-center gap-2">
+                                <div
+                                    title={userName}
+                                    className="flex h-10 w-10 items-center justify-center rounded-full bg-[#19191C] text-sm font-bold text-white"
+                                >
+                                    {initial}
+                                </div>
+
+                                <div className="hidden xl:block">
+                                    <p className="text-xs font-bold text-gray-800">
+                                        {userName}
+                                    </p>
+                                    <p className="text-[10px] text-gray-500">
+                                        {user?.role || "Pengguna"}
+                                    </p>
+                                </div>
                             </div>
+
+                            {/* TOMBOL LOGOUT */}
+                            <button
+                                type="button"
+                                onClick={() => setLogoutOpen(true)}
+                                className="flex h-10 items-center gap-2 rounded-xl bg-red-50 px-3 text-sm font-semibold text-red-600 transition hover:bg-red-100 sm:px-4"
+                            >
+                                <Icon name="logout" size={17} />
+                                <span className="hidden sm:inline">Logout</span>
+                            </button>
                         </div>
                     </header>
 
@@ -330,6 +458,13 @@ export default function AdminLayout({ title, subtitle, children }) {
                     <div className="space-y-7 p-5 sm:p-8">{children}</div>
                 </main>
             </div>
+
+            <LogoutModal
+                show={logoutOpen}
+                loading={loggingOut}
+                onCancel={() => setLogoutOpen(false)}
+                onConfirm={handleLogout}
+            />
         </>
     );
 }

@@ -23,99 +23,76 @@ Route::get('/', function () {
 
 /*
 |--------------------------------------------------------------------------
-| Dashboard
+| Halaman yang membutuhkan autentikasi
 |--------------------------------------------------------------------------
 */
 
-Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->name('dashboard');
+Route::middleware(['auth'])->group(function () {
+
+    // Dashboard
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
+
+    // Manajemen Kategori
+    Route::resource('categories', CategoryController::class);
+
+    // Manajemen Produk
+    Route::resource('products', ProductController::class);
+
+    Route::patch('/products/{product}/availability', [
+        ProductController::class,
+        'toggleAvailability',
+    ])->name('products.toggle-availability');
+
+    // Manajemen Transaksi
+    Route::resource('transactions', TransactionController::class)
+        ->only([
+            'index',
+            'create',
+            'store',
+            'show',
+        ]);
+
+    Route::patch('/transactions/{transaction}/payment', [
+        TransactionController::class,
+        'updatePayment',
+    ])->name('transactions.update-payment');
+
+    Route::patch('/transactions/{transaction}/status', [
+        TransactionController::class,
+        'updateStatus',
+    ])->name('transactions.update-status');
+
+    Route::get('/transactions/{transaction}/invoice', [
+        TransactionController::class,
+        'invoice',
+    ])->name('transactions.invoice');
+
+    // Laporan Penjualan
+    Route::get('/reports', [ReportController::class, 'index'])
+        ->name('reports.index');
+
+    // Pengaturan Toko
+    Route::get('/settings', [SettingController::class, 'index'])
+        ->name('settings.index');
+
+    Route::put('/settings', [SettingController::class, 'update'])
+        ->name('settings.update');
+
+    // Manajemen Pengeluaran
+    Route::resource('expenses', ExpenseController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+
+    // Manajemen Pelanggan
+    Route::resource('customers', CustomerController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+
+});
 
 /*
 |--------------------------------------------------------------------------
-| Manajemen Kategori
+| Route Autentikasi Laravel Breeze
 |--------------------------------------------------------------------------
 */
 
-Route::resource('categories', CategoryController::class);
-
-/*
-|--------------------------------------------------------------------------
-| Manajemen Produk
-|--------------------------------------------------------------------------
-*/
-
-Route::resource('products', ProductController::class);
-
-Route::patch('/products/{product}/availability', [
-    ProductController::class,
-    'toggleAvailability',
-])->name('products.toggle-availability');
-
-/*
-|--------------------------------------------------------------------------
-| Manajemen Transaksi
-|--------------------------------------------------------------------------
-*/
-
-// Daftar, tambah, simpan, dan detail transaksi
-Route::resource('transactions', TransactionController::class)
-    ->only([
-        'index',
-        'create',
-        'store',
-        'show',
-    ]);
-
-// Pembaruan status pembayaran
-Route::patch('/transactions/{transaction}/payment', [
-    TransactionController::class,
-    'updatePayment',
-])->name('transactions.update-payment');
-
-// Pembaruan status pesanan
-Route::patch('/transactions/{transaction}/status', [
-    TransactionController::class,
-    'updateStatus',
-])->name('transactions.update-status');
-
-// Cetak invoice transaksi
-Route::get('/transactions/{transaction}/invoice', [
-    TransactionController::class,
-    'invoice',
-])->name('transactions.invoice');
-
-/*
-|--------------------------------------------------------------------------
-| Laporan Penjualan
-|--------------------------------------------------------------------------
-*/
-
-Route::get('/reports', [ReportController::class, 'index'])
-    ->name('reports.index');
-
-
-// Pengaturan Toko
-Route::get('/settings', [SettingController::class, 'index'])
-    ->name('settings.index');
-
-Route::put('/settings', [SettingController::class, 'update'])
-    ->name('settings.update');
-
-// Manajemen Pengeluaran
-Route::resource('expenses', ExpenseController::class)
-    ->only(['index', 'store', 'update', 'destroy']);
-
-
-/*
-|--------------------------------------------------------------------------
-| Manajemen Pelanggan
-|--------------------------------------------------------------------------
-*/
-
-Route::resource('customers', CustomerController::class)
-    ->only([
-        'index',
-        'store',
-        'update',
-        'destroy',
-    ]);
+require __DIR__.'/auth.php';
