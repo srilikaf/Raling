@@ -25,6 +25,7 @@ class TransactionController extends Controller
     {
         $transactions = Transaction::with('details.product', 'customer')
             ->latest()
+            
             ->paginate(10);
 
         return Inertia::render('Transactions/Index', [

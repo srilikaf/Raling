@@ -555,14 +555,45 @@ export default function Show({ transaction }) {
                                 title="Informasi Pelanggan"
                                 desc="Data pemesan transaksi."
                             />
+
+                            <div className="mb-4">
+                                {transaction.customer_id ? (
+                                    <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                        Pelanggan Terdaftar
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                                        Pelanggan Umum
+                                    </span>
+                                )}
+                            </div>
+
                             <div className="space-y-3">
                                 <InfoRow label="Nama">
-                                    {transaction.customer_name}
+                                    {transaction.customer_name ||
+                                        transaction.customer?.name ||
+                                        "-"}
                                 </InfoRow>
                                 <InfoRow label="Telepon">
-                                    {transaction.customer_phone || "-"}
+                                    {transaction.customer_phone ||
+                                        transaction.customer?.phone ||
+                                        "-"}
                                 </InfoRow>
+                                {transaction.customer_id && (
+                                    <InfoRow label="ID Pelanggan">
+                                        #{transaction.customer_id}
+                                    </InfoRow>
+                                )}
                             </div>
+
+                            {transaction.customer_id && (
+                                <p className="mt-4 rounded-xl bg-emerald-50/70 px-3.5 py-3 text-xs leading-relaxed text-emerald-700">
+                                    Transaksi ini terhubung dengan data
+                                    pelanggan yang tersimpan di sistem RALING.
+                                </p>
+                            )}
                         </section>
 
                         {/* Pembayaran */}

@@ -89,18 +89,28 @@ export default function Invoice({ transaction, settings }) {
     };
 
     const payment = paymentStatusMap[transaction.payment_status] || {
-        label: transaction.payment_status,
+        label: transaction.payment_status || "-",
         pill: "bg-gray-100 text-gray-600",
         dot: "bg-gray-400",
     };
 
     const order = orderStatusMap[transaction.order_status] || {
-        label: transaction.order_status,
+        label: transaction.order_status || "-",
         pill: "bg-gray-100 text-gray-600",
         dot: "bg-gray-400",
     };
 
+    // Detail produk
     const details = transaction.details || [];
+
+    // Informasi pelanggan
+    const isRegisteredCustomer = Boolean(transaction.customer_id);
+
+    const customerName =
+        transaction.customer_name || transaction.customer?.name || "-";
+
+    const customerPhone =
+        transaction.customer_phone || transaction.customer?.phone || "-";
 
     const totalItems = details.reduce(
         (total, item) => total + Number(item.quantity || 0),
@@ -124,14 +134,18 @@ export default function Invoice({ transaction, settings }) {
                         >
                             Dashboard
                         </Link>
+
                         <span>/</span>
+
                         <Link
                             href={route("transactions.index")}
                             className="transition hover:text-[#842630]"
                         >
                             Transaksi
                         </Link>
+
                         <span>/</span>
+
                         <span className="font-semibold text-[#842630]">
                             Invoice
                         </span>
@@ -244,6 +258,7 @@ export default function Invoice({ transaction, settings }) {
                                     <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
                                         Nomor Invoice
                                     </p>
+
                                     <p className="mt-1 text-sm font-bold text-[#842630]">
                                         {transaction.invoice_number}
                                     </p>
@@ -271,6 +286,7 @@ export default function Invoice({ transaction, settings }) {
                         <div className="avoid-break flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-6 print:pb-4">
                             <div>
                                 <Label>Status Transaksi</Label>
+
                                 <p className="mt-1.5 text-sm font-bold text-[#19191C]">
                                     Informasi transaksi
                                 </p>
@@ -284,15 +300,32 @@ export default function Invoice({ transaction, settings }) {
 
                         {/* CUSTOMER + PAYMENT */}
                         <div className="avoid-break grid grid-cols-1 gap-8 py-7 sm:grid-cols-2 md:gap-12 print:gap-8 print:py-4">
+                            {/* INFORMASI PELANGGAN */}
                             <section>
                                 <div className="mb-5 flex items-center gap-3 print:mb-3">
                                     <div className="h-7 w-1 rounded-full bg-[#842630]" />
+
                                     <div>
                                         <Label>Pelanggan</Label>
+
                                         <h3 className="mt-0.5 text-base font-bold text-[#19191C]">
                                             Informasi Pelanggan
                                         </h3>
                                     </div>
+                                </div>
+
+                                <div className="mb-4">
+                                    {isRegisteredCustomer ? (
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                            Pelanggan Terdaftar
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                                            Pelanggan Umum
+                                        </span>
+                                    )}
                                 </div>
 
                                 <div className="space-y-4 print:space-y-2">
@@ -300,26 +333,44 @@ export default function Invoice({ transaction, settings }) {
                                         <p className="text-xs text-gray-400">
                                             Nama Pelanggan
                                         </p>
+
                                         <p className="mt-1 text-sm font-bold text-[#19191C]">
-                                            {transaction.customer_name}
+                                            {customerName}
                                         </p>
                                     </div>
+
                                     <div>
                                         <p className="text-xs text-gray-400">
                                             Nomor Telepon
                                         </p>
+
                                         <p className="mt-1 text-sm font-semibold text-gray-700">
-                                            {transaction.customer_phone || "-"}
+                                            {customerPhone}
                                         </p>
                                     </div>
+
+                                    {isRegisteredCustomer && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">
+                                                ID Pelanggan
+                                            </p>
+
+                                            <p className="mt-1 text-sm font-semibold text-gray-700">
+                                                #{transaction.customer_id}
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             </section>
 
+                            {/* INFORMASI PEMBAYARAN */}
                             <section>
                                 <div className="mb-5 flex items-center gap-3 print:mb-3">
                                     <div className="h-7 w-1 rounded-full bg-[#842630]" />
+
                                     <div>
                                         <Label>Pembayaran</Label>
+
                                         <h3 className="mt-0.5 text-base font-bold text-[#19191C]">
                                             Informasi Pembayaran
                                         </h3>
@@ -331,6 +382,7 @@ export default function Invoice({ transaction, settings }) {
                                         <p className="text-xs text-gray-400">
                                             Metode Pembayaran
                                         </p>
+
                                         <p className="mt-1 text-sm font-bold text-[#19191C]">
                                             {paymentLabels[
                                                 transaction.payment_method
@@ -339,10 +391,12 @@ export default function Invoice({ transaction, settings }) {
                                                 "-"}
                                         </p>
                                     </div>
+
                                     <div>
                                         <p className="text-xs text-gray-400">
                                             Waktu Transaksi
                                         </p>
+
                                         <p className="mt-1 text-sm font-semibold text-gray-700">
                                             {formatDate(transaction.created_at)}
                                         </p>
@@ -356,10 +410,12 @@ export default function Invoice({ transaction, settings }) {
                             <div className="mb-4 flex items-end justify-between print:mb-3">
                                 <div>
                                     <Label>Ringkasan Pesanan</Label>
+
                                     <h3 className="mt-1 text-lg font-bold text-[#19191C]">
                                         Rincian Pesanan
                                     </h3>
                                 </div>
+
                                 <p className="text-xs text-gray-400">
                                     {totalItems} Item
                                 </p>
@@ -372,15 +428,19 @@ export default function Invoice({ transaction, settings }) {
                                             <th className="w-14 px-4 py-3.5 print:py-2.5">
                                                 No
                                             </th>
+
                                             <th className="px-4 py-3.5 print:py-2.5">
                                                 Nama Produk
                                             </th>
+
                                             <th className="px-4 py-3.5 text-center print:py-2.5">
                                                 Qty
                                             </th>
+
                                             <th className="px-4 py-3.5 text-right print:py-2.5">
                                                 Harga
                                             </th>
+
                                             <th className="px-4 py-3.5 text-right print:py-2.5">
                                                 Subtotal
                                             </th>
@@ -396,18 +456,22 @@ export default function Invoice({ transaction, settings }) {
                                                             index + 1,
                                                         ).padStart(2, "0")}
                                                     </td>
+
                                                     <td className="px-4 py-4 text-sm font-bold text-[#19191C] print:py-2.5">
                                                         {item.product?.name ||
                                                             "Produk tidak tersedia"}
                                                     </td>
+
                                                     <td className="px-4 py-4 text-center text-sm text-gray-600 print:py-2.5">
                                                         {item.quantity}
                                                     </td>
+
                                                     <td className="whitespace-nowrap px-4 py-4 text-right text-sm text-gray-600 print:py-2.5">
                                                         {formatRupiah(
                                                             item.price,
                                                         )}
                                                     </td>
+
                                                     <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-[#19191C] print:py-2.5">
                                                         {formatRupiah(
                                                             item.subtotal,
@@ -437,9 +501,11 @@ export default function Invoice({ transaction, settings }) {
                                 <p className="whitespace-nowrap font-serif text-2xl text-[#842630]">
                                     ありがとうございます
                                 </p>
+
                                 <p className="mt-2 text-[10px] tracking-[0.2em] text-gray-400">
                                     ARIGATOU GOZAIMASU
                                 </p>
+
                                 <p className="mt-2 max-w-[240px] text-xs leading-relaxed text-gray-500">
                                     Terima kasih atas kepercayaan Anda menikmati
                                     hidangan RALING.
@@ -449,6 +515,7 @@ export default function Invoice({ transaction, settings }) {
                             <div className="w-full rounded-2xl border border-gray-100 bg-[#FAFAFA] p-5 sm:w-[310px]">
                                 <div className="mb-3 flex justify-between text-sm text-gray-500">
                                     <span>Total Jenis Produk</span>
+
                                     <span className="font-semibold text-[#19191C]">
                                         {details.length}
                                     </span>
@@ -456,6 +523,7 @@ export default function Invoice({ transaction, settings }) {
 
                                 <div className="flex justify-between border-b border-dashed border-gray-200 pb-4 text-sm text-gray-500">
                                     <span>Total Item</span>
+
                                     <span className="font-semibold text-[#19191C]">
                                         {totalItems}
                                     </span>
@@ -464,6 +532,7 @@ export default function Invoice({ transaction, settings }) {
                                 <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
                                     Grand Total
                                 </p>
+
                                 <p className="mt-1 whitespace-nowrap text-2xl font-extrabold text-[#842630]">
                                     {formatRupiah(transaction.total_price)}
                                 </p>
@@ -473,6 +542,7 @@ export default function Invoice({ transaction, settings }) {
                         {/* NOTES */}
                         <section className="avoid-break mt-8 border-l-2 border-[#842630] py-1 pl-5 print:mt-4">
                             <Label>Catatan Pesanan</Label>
+
                             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-600">
                                 {transaction.notes ||
                                     "Tidak ada catatan untuk transaksi ini."}
@@ -486,8 +556,10 @@ export default function Invoice({ transaction, settings }) {
                                     <p className="text-lg font-black tracking-[0.2em] text-[#842630]">
                                         {settings?.store_name || "RALING"}
                                     </p>
+
                                     <p className="mt-1 text-[9px] tracking-[0.3em] text-gray-400">
-                                        {settings?.description || "RAMEN KELILING"}
+                                        {settings?.description ||
+                                            "RAMEN KELILING"}
                                     </p>
                                 </div>
 
@@ -495,6 +567,7 @@ export default function Invoice({ transaction, settings }) {
                                     <p className="text-sm font-bold text-gray-700">
                                         Terima kasih telah memilih RALING.
                                     </p>
+
                                     <p className="mt-1.5 text-[10px] text-gray-400">
                                         Invoice ini dibuat secara otomatis oleh
                                         sistem RALING.
@@ -506,7 +579,8 @@ export default function Invoice({ transaction, settings }) {
                                 className="mt-7 opacity-30 print:mt-4"
                                 style={{
                                     height: "14px",
-                                    backgroundImage: `radial-gradient(circle at 50% 100%, transparent 9px, #842630 9.5px, #842630 10px, transparent 10.5px)`,
+                                    backgroundImage:
+                                        "radial-gradient(circle at 50% 100%, transparent 9px, #842630 9.5px, #842630 10px, transparent 10.5px)",
                                     backgroundSize: "24px 14px",
                                     backgroundRepeat: "repeat-x",
                                 }}
@@ -535,7 +609,7 @@ export default function Invoice({ transaction, settings }) {
                         print-color-adjust: exact !important;
                     }
 
-                    /* sembunyikan sidebar & topbar AdminLayout saat cetak */
+                    /* Sembunyikan sidebar dan topbar AdminLayout */
                     aside,
                     main > header {
                         display: none !important;
