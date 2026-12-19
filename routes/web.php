@@ -9,6 +9,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\CustomerController;
 
 /*
 |--------------------------------------------------------------------------
@@ -103,3 +104,18 @@ Route::put('/settings', [SettingController::class, 'update'])
 // Manajemen Pengeluaran
 Route::resource('expenses', ExpenseController::class)
     ->only(['index', 'store', 'update', 'destroy']);
+
+
+/*
+|--------------------------------------------------------------------------
+| Manajemen Pelanggan
+|--------------------------------------------------------------------------
+*/
+
+Route::resource('customers', CustomerController::class)
+    ->only([
+        'index',
+        'store',
+        'update',
+        'destroy',
+    ]);
